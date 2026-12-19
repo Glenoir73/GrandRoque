@@ -1,0 +1,38 @@
+Subject: GrandRoque 8.4 - new open source NNUE engine
+
+Hello everyone,
+
+I would like to present GrandRoque, an open source (GPL-3.0) UCI chess engine with its own
+NNUE network trained with bullet. Version 8.4 is its first public release.
+
+A few words about myself: I am a physicist by training and worked with neural networks in the
+late 1990s; for the last 25 years I have worked in finance (investment). GrandRoque is a
+personal project I have been deeply involved in over the past months. I made active use of AI
+tools throughout its development, while designing, training, testing and tuning the engine
+myself (SPRT testing, SPSA tuning, data generation and network training on my own hardware).
+
+Source code and binaries (Windows and Linux x86-64, AVX2 and SSE4.2 builds, network embedded):
+https://github.com/Glenoir73/GrandRoque
+https://github.com/Glenoir73/GrandRoque/releases
+
+Some details:
+- Evaluation: NNUE, (768x8 king buckets -> 1536)x2 -> SCReLU -> 8 output buckets.
+- Search: PVS with aspiration windows, staged move ordering with history, continuation and
+  capture histories, RFP, null move with verification, ProbCut, LMR/LMP, singular, double and
+  negative extensions, correction history, Lazy SMP.
+- Syzygy tablebases (through Fathom), Chess960, large pages.
+- Training data: positions from games generated for this project and scored by Stockfish, and
+  positions derived from the Leela Chess Zero training data (ODbL), as published by the
+  Stockfish project. The current effort is to generate positions scored directly by
+  GrandRoque itself, from games against itself and a range of other engines, to be used in
+  the next networks.
+- Bench: 1137731 nodes.
+
+In my own tests against CCRL-rated engines under CCRL Blitz conditions (1 thread), it scores
+around 3650. I would be very grateful if the CCRL testers could include it in their lists.
+
+Feedback and bug reports are welcome (here or in the GitHub issues). Most comments in the
+code are in French; I am happy to answer questions in English.
+
+Thanks to the authors of Stockfish, bullet, Leela Chess Zero, Fathom, fastchess and OpenBench,
+whose work and ideas made this engine possible.

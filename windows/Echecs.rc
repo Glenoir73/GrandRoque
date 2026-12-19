@@ -1,0 +1,10 @@
+// Echecs.rc - Ressources Win32 de l'application.
+//
+// L'icone est liee DANS l'executable : aucun fichier a cote, l'exe reste autonome. Elle sert
+// a la fois a l'Explorateur, a la barre des taches, a Alt+Tab et a la barre de titre, Windows
+// choisissant la taille qui lui convient parmi les dix que contient echecs.ico.
+//
+// Pour la refaire : windows/icone/generer_icone.py (Python et Pillow suffisent).
+#include "resource.h"
+
+IDI_ECHECS ICON "echecs.ico"

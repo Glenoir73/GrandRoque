@@ -1,0 +1,40 @@
+# Paramètres réglés par SPSA (nnue/spsa.py) : défauts actuels du moteur (core/engine/search.h).
+#   PAUSE_GEN=1 nohup ./spsa.py > spsa.out 2>&1 &
+# Format : nom (option UCI)   départ   min   max   c_fin   r_fin
+RfpMarge              48      20     250      10   0.002
+RfpProf                7       4      14       1   0.002
+RazBase              435     100    1500      50   0.002
+RazPente             261      50     800      30   0.002
+NulBase               82       0     800      40   0.002
+NulPente              31       0      60       4   0.002
+NulDiv               192      80     600      25   0.002
+IirProf                3       2      12       1   0.002
+LmpBase                5       2      20       1   0.002
+LmpPente             175      40     300      15   0.002
+LmpSansAmel           94      40     100       8   0.002
+ProbMarge            212      80     500      20   0.002
+FutPrise             275      50     600      30   0.002
+FutPrisePente        243      50     500      25   0.002
+SeePrise             165      40     400      20   0.002
+SeeCalme              25       5      80       4   0.002
+FutBase               56      20     300      15   0.002
+FutPente              55      30     250      12   0.002
+SingProf               5       4      10       1   0.002
+SingMarge             18       4      64       4   0.002
+LmrCut               188       0     300      20   0.002
+LmrPv                139       0     250      15   0.002
+LmrAmeliore           16       0     200      15   0.002
+LmrTtPrise            91       0     250      15   0.002
+LmrCoupures           20       0     250      15   0.002
+LmrEchec              71       0     200      15   0.002
+LmrDecal             964   -4000   12000     800   0.002
+LmrDiv               173      50     400      15   0.002
+HistBonus            250      50     400      20   0.002
+HistBonusMax        2057     400    4000     200   0.002
+HistMalus            319      50     600      30   0.002
+HistMalusMax         540     200    4000     200   0.002
+QsFut                154      50     400      20   0.002
+QsSee                 58     -50     200      15   0.002
+NulVerif              13       6      24       2   0.002
+PostMarge            209      50     500      25   0.002
+EchecTri            8553       0   30000    1500   0.002

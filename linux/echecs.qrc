@@ -1,0 +1,7 @@
+<!-- Ressources Qt. L'icone est liee DANS l'executable : rien a deployer a cote, et la
+     fenetre a son icone meme lancee depuis un repertoire de compilation. -->
+<RCC>
+    <qresource prefix="/">
+        <file>echecs.png</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,13 @@
+# Moteurs de référence pour match_ccrl.sh : exécutable (dans moteurs/), cote CCRL Blitz 2'+1"
+# (1 cœur), parties jouées sur la liste. Liste CCRL Blitz « Single-CPU engines » relevée le
+# 14 décembre 2026.
+# Pour changer d'adversaire : l'ajouter à installer_moteurs.sh et ici.
+# Disponibles aussi dans installer_moteurs.sh : koivisto3, stash28, weiss13, halogen10 (3210),
+# stash32, weiss20, stash37 (3419), halogen11 (3426), igel305 (3447), koivisto6 (3488)
+halogen12     3525  1753   # Halogen 12 (lien avec les tournois précédents)
+carp3         3526  5265   # Carp 3.0.1
+blackmarlin9  3591  3382   # Black Marlin 9.0
+koivisto9     3632  8762   # Koivisto 9.0
+seer28        3641 10090   # Seer 2.8.0
+halogen16     3723  8069   # Halogen 16.0.0
+berserk14     3742  3955   # Berserk 14

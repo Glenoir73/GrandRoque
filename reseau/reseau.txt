@@ -1,0 +1,7 @@
+# Réseau NNUE intégré au moteur. Le fichier .bin (sortie quantised.bin de bullet, renommée) est
+# dans ce dossier ; nnue/reseau.sh vérifie son empreinte et génère core/engine/nnue_reseau.inc
+# (73 Mo de texte, hors de Git) avant chaque compilation.
+# Pour changer de réseau : copier le nouveau .bin ici, mettre à jour la ligne ci-dessous
+# (sha256sum reseau/<nom>.bin), supprimer l'ancien .bin, puis recompiler.
+# Format : nom échelle sha256
+echecs1536x8k8-lin1536c-400.bin 154 d013874b4a5ba35b3d2b4a4621814a11e5ad2e28c1bcfeab61224291a3f09dc5

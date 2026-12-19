@@ -1,0 +1,26 @@
+[package]
+name = "entrainement"
+version = "0.1.0"
+edition = "2024"
+# Programme lancé par « cargo run » (l'outil src/bin/binpack.rs se lance avec --bin binpack)
+default-run = "entrainement"
+
+# bullet est figé sur une version précise : son API change souvent, et ce programme a été
+# écrit (et compilé) pour celle-ci.
+[dependencies]
+# Copie locale (../bullet) de la révision 5d70177680437b7c0ddf958bd4722d95afa78b0c, avec une seule
+# modification : AdamWParams::lr_mult (multiplicateur du taux d'apprentissage par poids, pour le
+# gel progressif des niveaux, retiré le 14 décembre 2026 : inutilisée, sans effet ;
+# crates/trainer/src/optimiser/adam.rs).
+bullet = { path = "../bullet/crates/bullet_lib", package = "bullet_lib" }
+# Lecture des binpacks de Stockfish (données de Leela) : même version que celle de bullet, pour
+# que les types soient les mêmes.
+sfbinpack = "=0.6.4"
+
+[features]
+# Cartes AMD (Radeon 890M du Ryzen AI 9 HX 370) : cargo run -r --features rocm -- ...
+rocm = ["bullet/rocm"]
+cuda = ["bullet/cuda"]
+
+[profile.release]
+opt-level = 3

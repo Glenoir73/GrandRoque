@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="color-scheme" content="dark light">
+    <!-- Version installable (PWA) : Android « Installer l'application », iPhone « Sur l'écran d'accueil » -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="icones/icon-192.png">
+    <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Échecs">
+    <title>Échecs</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --card-bg: #ffffff;
+            --text-main: #1a202c;
+            --border-color: #cbd5e0;
+            --accent: #3b82f6;
+            --hover-bg: #f1f5f9;
+            --gray-btn: #a0aec0;
+            --note-color: #718096;
+            --dark-square: #769656;
+            --light-square: #eeeed2;
+            --board-frame: #8b5a3c;
+            --green: #22c55e;
+        }
+        body.dark {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --card-bg: #1e293b;
+            --text-main: #f1f5f9;
+            --border-color: #475569;
+            --accent: #60a5fa;
+            --hover-bg: #334155;
+            --gray-btn: #4a5568;
+            --note-color: #94a3b8;
+            --dark-square: #4b7042;
+            --light-square: #b8b6a3;
+            --board-frame: #14100a;
+            --green: #4ade80;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; transition: background 0.2s, border-color 0.2s;
+            -webkit-tap-highlight-color: transparent; }
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+        body {
+            margin: 0; min-height: 100vh; display: flex; justify-content: center;
+            align-items: flex-start; background: var(--bg-gradient); padding: 20px;
+            /* Installée sur iPhone/iPad, la page passe sous la barre d’état : on la contourne */
+            padding-top: max(20px, env(safe-area-inset-top));
+        }
+
+        .calculator {
+            background: var(--card-bg); border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 20px; width: 100%; max-width: 460px; border: 1px solid var(--border-color);
+            margin-top: 20px;
+        }
+        /* Écran large ET haut : on agrandit l'ensemble (sans jamais déborder en hauteur). */
+        @media (min-width: 620px) {
+            .calculator { max-width: clamp(460px, calc(100vh - 330px), 760px); }
+        }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+        .title { font-size: 14px; font-weight: 800; text-transform: uppercase; color: var(--text-main); letter-spacing: 0.5px; }
+        .header-buttons { display: flex; gap: 8px; align-items: center; }
+
+        .icon-btn {
+            background: none; border: 1px solid var(--border-color); cursor: pointer; font-size: 16px; color: var(--text-main);
+            width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0;
+        }
+        .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .icon-btn:disabled:hover { background: none; }
+        .icon-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+        .theme-choice {
+            display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+            border-radius: 10px; border: 2px solid transparent; cursor: pointer;
+            background: var(--hover-bg); color: var(--text-main); font-weight: 600; width: 100%; font-size: 14px;
+        }
+        .theme-choice.selected { border-color: var(--accent); }
+        .theme-preview {
+            width: 36px; height: 36px; border-radius: 6px; flex: 0 0 auto;
+            display: grid; grid-template-columns: 1fr 1fr; overflow: hidden;
+        }
+
+        .status-bar {
+            text-align: center; font-size: 12px; font-weight: 700; color: var(--note-color);
+            margin-bottom: 6px; letter-spacing: 0.5px; text-transform: uppercase; min-height: 1.3em;
+        }
+        .status-bar.check { color: #ef4444; }
+        /* Les deux camps : couleur, nom, pièces prises et avance matérielle */
+        .stats-bar {
+            font-size: 12px; color: var(--note-color); margin-bottom: 14px;
+            display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; row-gap: 4px;
+        }
+        .stats-bar b { color: var(--text-main); }
+        .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-weight: 600; }
+        .legend-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+        .legend-dot.w { background: radial-gradient(circle at 30% 30%, #ffffff, #d8dee6); border: 1px solid rgba(0,0,0,0.3); }
+        .legend-dot.b { background: radial-gradient(circle at 30% 30%, #4a5568, #0f172a); border: 1px solid rgba(255,255,255,0.2); }
+        .opp-name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+        .captured { font-size: 14px; letter-spacing: -2px; color: var(--text-main); opacity: 0.85; font-family: "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif; }
+        .adv { color: var(--text-main); font-weight: 700; }
+
+        /* ===== Panneau multijoueur ===== */
+        #onlinePanel { margin-bottom: 16px; }
+        .online-pseudo { text-align: center; font-size: 12px; color: var(--note-color); margin-bottom: 10px; }
+        .online-status-msg {
+            text-align: center; font-size: 13px; color: var(--text-main); margin-bottom: 10px;
+            display: flex; flex-direction: column; gap: 8px; align-items: center;
+        }
+        .online-list { list-style: none; padding: 0; margin: 0; max-height: 220px; overflow-y: auto; }
+        .online-list li {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px;
+            margin-bottom: 8px; font-size: 13px; color: var(--text-main);
+        }
+        /* Salon en ligne : ni échiquier, ni analyse, ni légende des camps — juste la liste des joueurs */
+        .calculator.lobby-view > .stats-bar,
+        .calculator.lobby-view > .analysis,
+        .calculator.lobby-view > .board,
+        .calculator.lobby-view #flipBtn,
+        .calculator.lobby-view #undoBtn { display: none !important; }
+        .calculator.lobby-view .online-list { max-height: 50vh; }
+        .challenge-banner {
+            background: var(--hover-bg); border: 1px solid var(--accent); border-radius: 12px;
+            padding: 12px; margin-bottom: 12px; text-align: center; font-size: 13px; color: var(--text-main);
+        }
+        .challenge-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .btn.small { padding: 8px 10px; font-size: 12px; flex: 1; }
+        .btn.gray { background: var(--gray-btn); }
+
+        /* ===== Échiquier ===== */
+        .board {
+            background: var(--board-frame); border-radius: 10px; padding: 6px;
+            display: grid; grid-template-columns: repeat(8, 1fr);
+            box-shadow: inset 0 4px 14px rgba(0,0,0,0.4); margin-bottom: 12px;
+        }
+        .square { aspect-ratio: 1 / 1; position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; }
+        .square.light { background: var(--light-square); }
+        .square.dark { background: var(--dark-square); }
+        .board.disabled .square { cursor: default; }
+        .square > .ov { position: absolute; inset: 0; pointer-events: none; }
+        .ov.lm { background: rgba(250, 204, 21, 0.38); }
+        .ov.chk { background: radial-gradient(circle, rgba(239,68,68,0.95) 0%, rgba(239,68,68,0.55) 40%, rgba(239,68,68,0) 72%); }
+        /* Code couleur commun à toutes les versions : vert = pièce choisie et ses coups,
+           bleu = meilleur coup / indice (case de départ teintée, arrivée en point ou anneau). */
+        .ov.sel { background: color-mix(in srgb, var(--green) 42%, transparent); }
+        .ov.bf { background: color-mix(in srgb, var(--accent) 34%, transparent); box-shadow: inset 0 0 0 3px var(--accent); }
+        .square > .mk { position: absolute; pointer-events: none; z-index: 3; border-radius: 50%; }
+        .mk.dot  { width: 30%; height: 30%; background: color-mix(in srgb, var(--green) 85%, transparent); box-shadow: 0 0 0 2px rgba(0,0,0,0.18); }
+        .mk.ring { inset: 4%; border: calc(var(--sq, 48px) * 0.075) solid color-mix(in srgb, var(--green) 80%, transparent); }
+        .mk.bdot  { width: 30%; height: 30%; background: var(--accent); box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+        .mk.bring { inset: 4%; border: calc(var(--sq, 48px) * 0.075) solid var(--accent); }
+        .co { position: absolute; z-index: 1; font-size: calc(var(--sq, 48px) * 0.2); font-weight: 700; pointer-events: none; line-height: 1; }
+        .co.rank { top: 3%; left: 4%; }
+        .co.file { bottom: 3%; right: 5%; }
+        .square.light .co { color: var(--dark-square); }
+        .square.dark .co { color: var(--light-square); }
+
+        .piece {
+            position: relative; z-index: 2; line-height: 1; user-select: none; pointer-events: none;
+            font-size: calc(var(--sq, 48px) * 0.8);
+            /* Rendu TEXTE et non emoji (voir PIECE_GLYPHS) */
+            font-family: "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+            font-variant-emoji: text;
+            transform: translateY(-2%);
+        }
+        .piece.w { color: #f8fafc; -webkit-text-stroke: 1px #1f2937; paint-order: stroke fill; text-shadow: 0 2px 3px rgba(0,0,0,0.45); }
+        .piece.b { color: #111827; -webkit-text-stroke: 1px #0b0f19; paint-order: stroke fill; text-shadow: 0 1px 1px rgba(255,255,255,0.35); }
+
+        .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+        .controls > * { min-height: 44px; }
+        .controls select { flex: 1 1 110px; }
+        .controls .btn { flex: 1 1 90px; }
+        .controls .btn.wide { flex: 2 1 150px; }
+        .btn.accent { background: var(--accent); }
+        body.dark .btn.accent { color: #0f172a; }
+        select, .btn { padding: 12px; border-radius: 12px; border: none; font-weight: bold; cursor: pointer; flex: 1; }
+        select { background: var(--hover-bg); color: var(--text-main); border: 1px solid var(--border-color); }
+        .btn { background: var(--gray-btn); color: white; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        @media (hover: hover) {
+            .icon-btn:hover { background: rgba(0,0,0,0.05); }
+            .board:not(.disabled) .square:hover { filter: brightness(1.08); }
+            button:hover { filter: brightness(1.1); transform: translateY(-2px); }
+            button:disabled:hover { filter: none; transform: none; }
+        }
+
+        /* ===== Fenêtres ===== */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+            display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-box {
+            background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px;
+            padding: 24px; max-width: 320px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.4); text-align: center;
+        }
+        .modal-message { color: var(--text-main); font-size: 15px; margin-bottom: 20px; line-height: 1.4; white-space: pre-line; }
+        .modal-actions { display: flex; gap: 10px; }
+        .modal-actions button { flex: 1; padding: 10px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; }
+        .modal-btn-primary { background: var(--accent); color: white; }
+        body.dark .modal-btn-primary { color: #0f172a; }
+        .modal-btn-secondary { background: var(--gray-btn); color: white; }
+        .promo-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+        .promo-choices button {
+            aspect-ratio: 1 / 1; border-radius: 12px; border: 1px solid var(--border-color); background: var(--light-square);
+            cursor: pointer; display: flex; align-items: center; justify-content: center; --sq: 64px;
+        }
+        .promo-choices .piece { font-size: 48px; }
+
+        .board, .controls, .header { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+
+        /* ===== Carte d'évaluation (comme les versions Windows et Linux) ===== */
+        .analysis {
+            border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
+            font-size: 13px; color: var(--text-main);
+        }
+        .analysis[hidden] { display: none; }
+        .analysis-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+        .analysis-title { font-weight: 700; }
+        .analysis-verdict { color: var(--note-color); text-align: right; }
+        .analysis-verdict.best { color: var(--accent); font-weight: 700; }
+        .eval-bar {
+            height: 8px; border-radius: 4px; background: #1e293b; overflow: hidden; margin: 8px 0 6px;
+            border: 1px solid var(--border-color);
+        }
+        .eval-bar > div { height: 100%; width: 50%; background: #e2e8f0; transition: width 0.4s; }
+        .analysis-detail { font-size: 11px; color: var(--note-color); display: flex; justify-content: space-between; gap: 8px; }
+
+        /* ===== Paramètres ===== */
+        .settings-box { max-width: 380px; text-align: left; max-height: calc(100dvh - 40px); overflow-y: auto; }
+        .settings-box h3 { margin: 0 0 12px; color: var(--text-main); text-align: center; }
+        .settings-section { font-size: 11px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
+            color: var(--note-color); margin: 16px 0 8px; }
+        .setting-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px;
+            border-radius: 10px; background: var(--hover-bg); color: var(--text-main); font-weight: 600;
+            margin-bottom: 8px; cursor: pointer; min-height: 44px; font-size: 14px;
+        }
+        .setting-row input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; }
+        .engine-note { font-size: 12px; color: var(--note-color); margin-top: 12px; line-height: 1.4; }
+        .text-input {
+            width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border-color);
+            background: var(--hover-bg); color: var(--text-main); font-size: 16px; margin-bottom: 16px;
+        }
+
+        /* ===== Téléphone (portrait) ===== */
+        @media (max-width: 520px) {
+            body {
+                padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+                         max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+            }
+            .calculator { margin-top: 0; padding: 14px 12px; border-radius: 18px; }
+            .board { padding: 4px; border-radius: 8px; margin-bottom: 10px; }
+            .stats-bar { gap: 12px; margin-bottom: 10px; }
+            .analysis { padding: 8px 10px; margin-bottom: 10px; }
+            .eval-bar { margin: 6px 0 4px; }
+        }
+        @media (pointer: coarse) {
+            .icon-btn { width: 40px; height: 40px; font-size: 18px; }
+        }
+        /* ===== Téléphone en paysage : échiquier à gauche, le reste à droite ===== */
+        @media (orientation: landscape) and (max-height: 560px) {
+            body { padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+                            max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+            .calculator {
+                max-width: none; margin-top: 0; padding: 10px 14px; border-radius: 16px;
+                display: grid; grid-template-columns: auto minmax(220px, 1fr); column-gap: 16px;
+                grid-template-areas: "board header" "board status" "board stats" "board analysis"
+                                     "board online" "board controls" "board rest";
+                grid-template-rows: auto auto auto auto auto auto 1fr;
+            }
+            .calculator > .header { grid-area: header; }
+            .calculator > .status-bar { grid-area: status; }
+            .calculator > .stats-bar { grid-area: stats; }
+            .calculator > .analysis { grid-area: analysis; }
+            .calculator > #onlinePanel { grid-area: online; }
+            .calculator > .controls { grid-area: controls; align-self: start; }
+            .calculator > .board {
+                grid-area: board; width: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+                margin-bottom: 0; align-self: start;
+            }
+            .online-list { max-height: 120px; }
+            /* Salon : plus d'échiquier à gauche, une seule colonne */
+            .calculator.lobby-view { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto;
+                                     grid-template-areas: "header" "status" "online" "controls" "rest"; grid-template-rows: auto auto auto auto 1fr; }
+            .calculator.lobby-view .online-list { max-height: 45vh; }
+        }
+    </style>
+</head>
+<body class="dark">
+    <div class="calculator">
+        <div class="header">
+            <div class="title" data-i18n="title">Échecs</div>
+            <div class="header-buttons">
+                <button class="icon-btn" id="settingsBtn">&#9881;&#65039;</button>
+                <button class="icon-btn" id="onlineToggleBtn">&#127760;</button>
+                <button class="icon-btn" id="flipBtn">&#8645;</button>
+                <button class="icon-btn" id="undoBtn" disabled>&#8630;</button>
+                <button class="icon-btn" id="themeBtn">
+                    <span id="iconSun">&#9728;&#65039;</span>
+                    <span id="iconMoon" style="display:none">&#127769;</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="status-bar" id="statusBar"></div>
+        <!-- Les deux camps sur une seule ligne : couleur, nom, pièces prises, avance matérielle -->
+        <div class="stats-bar">
+            <span class="legend-item"><span class="legend-dot w" id="meDot"></span><span id="legendMeLabel">Vous</span><span class="captured" id="meCaptured"></span><span class="adv" id="meAdv"></span></span>
+            <span class="legend-item"><span class="legend-dot b" id="oppDot"></span><span class="opp-name" id="legendAiLabel">IA</span><span class="captured" id="oppCaptured"></span><span class="adv" id="oppAdv"></span></span>
+        </div>
+
+        <div class="analysis" id="analysisCard" hidden>
+            <div class="analysis-head">
+                <span class="analysis-title" id="analysisTitle"></span>
+                <span class="analysis-verdict" id="analysisVerdict">—</span>
+            </div>
+            <div class="eval-bar" id="evalBar"><div id="evalBarFill"></div></div>
+            <div class="analysis-detail"><span id="analysisLeft"></span><span id="analysisRight"></span></div>
+        </div>
+
+        <div id="onlinePanel" style="display:none;"></div>
+
+        <div class="board" id="board"></div>
+
+        <div class="controls" id="soloControls">
+            <select id="difficulty">
+                <option value="0">Débutant</option>
+                <option value="1">Facile</option>
+                <option value="2" selected>Moyen</option>
+                <option value="3">Avancé</option>
+            </select>
+            <button class="btn accent hint-btn" id="hintBtn">&#128161; Indice</button>
+            <button class="btn wide" id="newGameBtn"></button>
+        </div>
+        <div class="controls" id="onlineControls" style="display:none;"></div>
+    </div>
+
+    <!-- Paramètres -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-box settings-box">
+            <h3 data-i18n="settings"></h3>
+            <div class="settings-section" data-i18n="analysis"></div>
+            <label class="setting-row"><span data-i18n="showEval"></span><input type="checkbox" id="optEval"></label>
+            <label class="setting-row"><span data-i18n="showBest"></span><input type="checkbox" id="optBest"></label>
+            <div class="settings-section" data-i18n="game"></div>
+            <label class="setting-row"><span data-i18n="showCoords"></span><input type="checkbox" id="optCoords"></label>
+            <label class="setting-row"><span data-i18n="autoQueen"></span><input type="checkbox" id="optAutoQueen"></label>
+            <label class="setting-row"><span data-i18n="sounds"></span><input type="checkbox" id="optSound"></label>
+            <div class="settings-section" data-i18n="boardColor"></div>
+            <div id="boardThemeChoices" style="display:flex; flex-direction:column; gap:8px;"></div>
+            <div class="engine-note" id="engineNote"></div>
+            <div class="settings-section" data-i18n="language"></div>
+            <label class="setting-row" style="cursor:default">
+                <span data-i18n="language"></span>
+                <select id="langSelect" style="flex:0 0 auto; font-size:14px; padding:6px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main);">
+                    <option value="system">Système</option>
+                    <option value="fr">Français</option>
+                    <option value="en">English</option>
+                    <option value="es">Español</option>
+                    <option value="de">Deutsch</option>
+                    <option value="it">Italiano</option>
+                </select>
+            </label>
+            <div class="modal-actions" style="margin-top:16px;"><button class="modal-btn-primary" id="settingsClose" data-i18n="close"></button></div>
+        </div>
+    </div>
+
+    <!-- Saisie du pseudo -->
+    <div class="modal-overlay" id="pseudoModal">
+        <div class="modal-box">
+            <div class="modal-message"><span data-i18n="choosePseudo"></span></div>
+            <input class="text-input" id="pseudoInput" maxlength="20" autocomplete="nickname" enterkeyhint="go">
+            <div class="modal-actions">
+                <button class="modal-btn-primary" id="pseudoOk" data-i18n="connect"></button>
+                <button class="modal-btn-secondary" id="pseudoCancel" data-i18n="cancel"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Choix de la promotion -->
+    <div class="modal-overlay" id="promoModal">
+        <div class="modal-box">
+            <div class="modal-message" data-i18n="promoteTo"></div>
+            <div class="promo-choices" id="promoChoices"></div>
+            <div class="modal-actions"><button class="modal-btn-secondary" id="promoCancel" data-i18n="cancel"></button></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-box">
+            <div class="modal-message" id="modalMessage" style="white-space:pre-line"></div>
+            <div class="modal-actions" id="modalActions"></div>
+        </div>
+    </div>
+
+    <script>
+        'use strict';
+        // ========== i18n (fr, en, es, de, it) ==========
+        // Une ligne par texte : [français, anglais, espagnol, allemand, italien]
+        const LANGS = ['fr', 'en', 'es', 'de', 'it'];
+        const TEXTS = {
+            title:          ['Échecs', 'Chess', 'Ajedrez', 'Schach', 'Scacchi'],
+            close:          ['Fermer', 'Close', 'Cerrar', 'Schließen', 'Chiudi'],
+            settings:       ['Paramètres', 'Settings', 'Ajustes', 'Einstellungen', 'Impostazioni'],
+            online:         ['Jouer en ligne', 'Play online', 'Jugar en línea', 'Online spielen', 'Gioca online'],
+            undo:           ['Annuler le dernier coup', 'Undo last move', 'Deshacer la última jugada', 'Letzten Zug zurücknehmen', 'Annulla l’ultima mossa'],
+            flip:           ['Jouer avec l’autre couleur (nouvelle partie)', 'Play the other colour (new game)', 'Jugar con el otro color (nueva partida)', 'Mit der anderen Farbe spielen (neue Partie)', 'Gioca con l’altro colore (nuova partita)'],
+            theme:          ['Mode clair / sombre', 'Light / dark mode', 'Modo claro / oscuro', 'Heller / dunkler Modus', 'Modalità chiara / scura'],
+            yourTurn:       ['À vous de jouer', 'Your move', 'Te toca', 'Sie sind am Zug', 'Tocca a te'],
+            checkYourTurn:  ['Échec ! À vous de jouer', 'Check! Your move', '¡Jaque! Te toca', 'Schach! Sie sind am Zug', 'Scacco! Tocca a te'],
+            evaluation:     ['Évaluation', 'Evaluation', 'Evaluación', 'Bewertung', 'Valutazione'],
+            bestMove:       ['Meilleur coup', 'Best move', 'Mejor jugada', 'Bester Zug', 'Mossa migliore'],
+            beginner:       ['Débutant', 'Beginner', 'Principiante', 'Anfänger', 'Principiante'],
+            easy:           ['Facile', 'Easy', 'Fácil', 'Leicht', 'Facile'],
+            medium:         ['Moyen', 'Medium', 'Medio', 'Mittel', 'Medio'],
+            advanced:       ['Avancé', 'Advanced', 'Avanzado', 'Fortgeschritten', 'Avanzato'],
+            hint:           ['Indice', 'Hint', 'Pista', 'Tipp', 'Suggerimento'],
+            hintTitle:      ['Indice : le meilleur coup selon le moteur', 'Hint: the engine’s best move', 'Pista: la mejor jugada según el motor', 'Tipp: der beste Zug laut Engine', 'Suggerimento: la mossa migliore secondo il motore'],
+            newGame:        ['NOUVELLE PARTIE', 'NEW GAME', 'NUEVA PARTIDA', 'NEUE PARTIE', 'NUOVA PARTITA'],
+            newGameConfirm: ['Commencer une nouvelle partie ?\nLa partie en cours sera perdue.', 'Start a new game?\nThe current game will be lost.', '¿Empezar una nueva partida?\nSe perderá la partida en curso.', 'Neue Partie beginnen?\nDie laufende Partie geht verloren.', 'Iniziare una nuova partita?\nLa partita in corso andrà persa.'],
+            flipConfirm:    ['Recommencer une partie avec l’autre couleur ?\nLa partie en cours sera perdue.', 'Start again with the other colour?\nThe current game will be lost.', '¿Empezar de nuevo con el otro color?\nSe perderá la partida en curso.', 'Mit der anderen Farbe neu beginnen?\nDie laufende Partie geht verloren.', 'Ricominciare con l’altro colore?\nLa partita in corso andrà persa.'],
+            continue:       ['Continuer', 'Continue', 'Continuar', 'Weiterspielen', 'Continua'],
+            showEval:       ['Afficher l’évaluation (score)', 'Show evaluation (score)', 'Mostrar la evaluación', 'Bewertung anzeigen', 'Mostra la valutazione'],
+            showBest:       ['Afficher le meilleur coup', 'Show best move', 'Mostrar la mejor jugada', 'Besten Zug anzeigen', 'Mostra la mossa migliore'],
+            showCoords:     ['Afficher les coordonnées', 'Show coordinates', 'Mostrar coordenadas', 'Koordinaten anzeigen', 'Mostra le coordinate'],
+            sounds:         ['Sons', 'Sounds', 'Sonidos', 'Töne', 'Suoni'],
+            autoQueen:      ['Promotion automatique en dame', 'Auto-promote to queen', 'Promoción automática a dama', 'Automatische Umwandlung in Dame', 'Promozione automatica a donna'],
+            game:           ['Partie', 'Game', 'Partida', 'Partie', 'Partita'],
+            analysis:       ['Analyse', 'Analysis', 'Análisis', 'Analyse', 'Analisi'],
+            boardColor:     ['Couleur de l’échiquier', 'Board colour', 'Color del tablero', 'Brettfarbe', 'Colore della scacchiera'],
+            language:       ['Langue', 'Language', 'Idioma', 'Sprache', 'Lingua'],
+            system:         ['Système', 'System', 'Sistema', 'System', 'Sistema'],
+            cancel:         ['Annuler', 'Cancel', 'Cancelar', 'Abbrechen', 'Annulla'],
+            promoteTo:      ['Promouvoir le pion en :', 'Promote the pawn to:', 'Promocionar el peón a:', 'Bauer umwandeln in:', 'Promuovi il pedone a:'],
+            themeGreen:     ['Vert', 'Green', 'Verde', 'Grün', 'Verde'],
+            themeWood:      ['Bois', 'Wood', 'Madera', 'Holz', 'Legno'],
+            themeBlue:      ['Bleu', 'Blue', 'Azul', 'Blau', 'Blu'],
+            themeGray:      ['Gris', 'Grey', 'Gris', 'Grau', 'Grigio'],
+            themeBrown:     ['Brun', 'Brown', 'Marrón', 'Braun', 'Marrone'],
+            you:            ['Vous', 'You', 'Tú', 'Sie', 'Tu'],
+            ai:             ['IA', 'Computer', 'IA', 'Computer', 'IA'],
+            player:         ['Joueur', 'Player', 'Jugador', 'Spieler', 'Giocatore'],
+            whites:         ['Blancs', 'White', 'Blancas', 'Weiß', 'Bianco'],
+            blacks:         ['Noirs', 'Black', 'Negras', 'Schwarz', 'Nero'],
+            aiThinking:     ['L’ordinateur réfléchit…', 'The computer is thinking…', 'El ordenador está pensando…', 'Der Computer denkt nach…', 'Il computer sta pensando…'],
+            searchingHint:  ['Recherche d’un indice…', 'Looking for a hint…', 'Buscando una pista…', 'Tipp wird gesucht…', 'Ricerca di un suggerimento…'],
+            victory:        ['Victoire !', 'Victory!', '¡Victoria!', 'Sieg!', 'Vittoria!'],
+            defeat:         ['Défaite', 'Defeat', 'Derrota', 'Niederlage', 'Sconfitta'],
+            gameDraw:       ['Partie nulle', 'Draw', 'Tablas', 'Remis', 'Patta'],
+            mateWon:        ['Échec et mat ! Vous avez gagné la partie.', 'Checkmate! You won the game.', '¡Jaque mate! Has ganado la partida.', 'Schachmatt! Sie haben die Partie gewonnen.', 'Scacco matto! Hai vinto la partita.'],
+            mateLostAi:     ['Échec et mat : l’ordinateur a gagné.', 'Checkmate: the computer won.', 'Jaque mate: ha ganado el ordenador.', 'Schachmatt: Der Computer hat gewonnen.', 'Scacco matto: ha vinto il computer.'],
+            mateLostVs:     ['Échec et mat : {name} a gagné.', 'Checkmate: {name} won.', 'Jaque mate: ha ganado {name}.', 'Schachmatt: {name} hat gewonnen.', 'Scacco matto: ha vinto {name}.'],
+            mateWonVs:      ['Échec et mat ! Vous avez battu {name}.', 'Checkmate! You beat {name}.', '¡Jaque mate! Has vencido a {name}.', 'Schachmatt! Sie haben {name} besiegt.', 'Scacco matto! Hai battuto {name}.'],
+            drawStalemate:  ['Pat : le camp au trait n’a aucun coup légal et son roi n’est pas en échec.', 'Stalemate: the side to move has no legal move and is not in check.', 'Ahogado: el bando que mueve no tiene jugadas legales y no está en jaque.', 'Patt: Die Seite am Zug hat keinen legalen Zug und steht nicht im Schach.', 'Stallo: chi deve muovere non ha mosse legali e non è sotto scacco.'],
+            drawRepetition: ['Nulle par triple répétition de la position.', 'Draw by threefold repetition.', 'Tablas por triple repetición.', 'Remis durch dreifache Wiederholung.', 'Patta per triplice ripetizione.'],
+            draw50:         ['Nulle : 50 coups de chaque côté sans prise ni mouvement de pion.', 'Draw: 50 moves by each side without a capture or pawn move.', 'Tablas: 50 jugadas por bando sin captura ni movimiento de peón.', 'Remis: 50 Züge je Seite ohne Schlagen oder Bauernzug.', 'Patta: 50 mosse per parte senza catture né mosse di pedone.'],
+            drawMaterial:   ['Matériel insuffisant : aucun camp ne peut plus mater.', 'Insufficient material: neither side can checkmate.', 'Material insuficiente: ningún bando puede dar mate.', 'Ungenügendes Material: keine Seite kann mehr mattsetzen.', 'Materiale insufficiente: nessuno dei due può dare matto.'],
+            drawAutoRep:    ['Nulle automatique : la même position est apparue cinq fois.', 'Automatic draw: the same position occurred five times.', 'Tablas automáticas: la misma posición se repitió cinco veces.', 'Automatisches Remis: dieselbe Stellung kam fünfmal vor.', 'Patta automatica: la stessa posizione si è ripetuta cinque volte.'],
+            drawAuto75:     ['Nulle automatique : 75 coups sans prise ni coup de pion.', 'Automatic draw: 75 moves without a capture or pawn move.', 'Tablas automáticas: 75 jugadas sin captura ni movimiento de peón.', 'Automatisches Remis: 75 Züge ohne Schlagen oder Bauernzug.', 'Patta automatica: 75 mosse senza catture né mosse di pedone.'],
+            claimDraw:      ['RÉCLAMER LA NULLE', 'CLAIM DRAW', 'RECLAMAR TABLAS', 'REMIS BEANSPRUCHEN', 'RICHIEDI PATTA'],
+            resign:         ['ABANDONNER', 'RESIGN', 'ABANDONAR', 'AUFGEBEN', 'ABBANDONA'],
+            resignConfirm:  ['Abandonner la partie ? Elle sera comptée perdue.', 'Resign the game? It will count as a loss.', '¿Abandonar la partida? Contará como derrota.', 'Partie aufgeben? Sie wird als verloren gewertet.', 'Abbandonare la partita? Sarà contata come persa.'],
+            youResigned:    ['Vous avez abandonné la partie.', 'You resigned the game.', 'Has abandonado la partida.', 'Sie haben die Partie aufgegeben.', 'Hai abbandonato la partita.'],
+            opponentLeft:   ['L’adversaire a quitté la partie.', 'Your opponent left the game.', 'El rival ha abandonado la partida.', 'Der Gegner hat die Partie verlassen.', 'L’avversario ha lasciato la partita.'],
+            connectedAs:    ['Connecté sous :', 'Connected as:', 'Conectado como:', 'Angemeldet als:', 'Connesso come:'],
+            challengesYou:  ['te défie !', 'challenges you!', '¡te desafía!', 'fordert dich heraus!', 'ti sfida!'],
+            accept:         ['Accepter', 'Accept', 'Aceptar', 'Annehmen', 'Accetta'],
+            decline:        ['Refuser', 'Decline', 'Rechazar', 'Ablehnen', 'Rifiuta'],
+            waitingReply:   ['En attente de réponse…', 'Waiting for a reply…', 'Esperando respuesta…', 'Warte auf Antwort…', 'In attesa di risposta…'],
+            cancelChallenge:['Annuler le défi', 'Cancel challenge', 'Cancelar el desafío', 'Herausforderung abbrechen', 'Annulla la sfida'],
+            noPlayers:      ['Aucun autre joueur en ligne pour l’instant.', 'No other players online right now.', 'No hay otros jugadores en línea ahora mismo.', 'Gerade sind keine anderen Spieler online.', 'Nessun altro giocatore online al momento.'],
+            sharePage:      ['Partage cette page à un ami !', 'Share this page with a friend!', '¡Comparte esta página con un amigo!', 'Teile diese Seite mit einem Freund!', 'Condividi questa pagina con un amico!'],
+            challenge:      ['Défier', 'Challenge', 'Desafiar', 'Herausfordern', 'Sfida'],
+            playerGone:     ['Ce joueur n’est plus disponible.', 'This player is no longer available.', 'Este jugador ya no está disponible.', 'Dieser Spieler ist nicht mehr verfügbar.', 'Questo giocatore non è più disponibile.'],
+            challengeRefused:['Ton défi a été refusé.', 'Your challenge was declined.', 'Tu desafío ha sido rechazado.', 'Deine Herausforderung wurde abgelehnt.', 'La tua sfida è stata rifiutata.'],
+            challengeNoReply:['Ton défi est resté sans réponse.', 'Your challenge got no reply.', 'Tu desafío no ha tenido respuesta.', 'Deine Herausforderung blieb unbeantwortet.', 'La tua sfida non ha avuto risposta.'],
+            choosePseudo:   ['Choisis ton pseudo :', 'Choose a nickname:', 'Elige un apodo:', 'Wähle einen Spitznamen:', 'Scegli un nickname:'],
+            connect:        ['Se connecter', 'Connect', 'Conectar', 'Verbinden', 'Connetti'],
+            connectFail:    ['Impossible de se connecter au serveur multijoueur.', 'Could not connect to the multiplayer server.', 'No se pudo conectar al servidor multijugador.', 'Verbindung zum Mehrspieler-Server fehlgeschlagen.', 'Impossibile connettersi al server multigiocatore.'],
+            onlineMode:     ['Mode multijoueur', 'Multiplayer', 'Multijugador', 'Mehrspieler', 'Multigiocatore'],
+            soloMeanwhile:  ['JOUER EN SOLO EN ATTENDANT', 'PLAY SOLO MEANWHILE', 'JUGAR SOLO MIENTRAS TANTO', 'INZWISCHEN SOLO SPIELEN', 'GIOCA DA SOLO NEL FRATTEMPO'],
+            leaveLobbyBtn:  ['QUITTER LE SALON', 'LEAVE THE LOBBY', 'SALIR DE LA SALA', 'LOBBY VERLASSEN', 'ESCI DALLA SALA'],
+            inLobbyAs:      ['Inscrit au salon :', 'In the lobby as:', 'Inscrito en la sala:', 'In der Lobby als:', 'In sala come:'],
+            lobbyBgHint:    ['Un défi reçu s’affichera ici.', 'An incoming challenge will show up here.', 'Un desafío recibido aparecerá aquí.', 'Eine Herausforderung wird hier angezeigt.', 'Una sfida ricevuta apparirà qui.'],
+            leaveLobby:     ['Quitter le salon', 'Leave the lobby', 'Salir de la sala', 'Lobby verlassen', 'Esci dalla sala'],
+            openLobby:      ['Voir le salon', 'Open the lobby', 'Ver la sala', 'Lobby öffnen', 'Apri la sala'],
+            challengeAbandon:['Si tu acceptes, la partie en cours contre l’ordinateur sera abandonnée.', 'If you accept, the current game against the computer will be abandoned.', 'Si aceptas, se abandonará la partida en curso contra el ordenador.', 'Wenn du annimmst, wird die laufende Partie gegen den Computer abgebrochen.', 'Se accetti, la partita in corso contro il computer sarà abbandonata.'],
+            challengeGone:  ['Ce défi n’est plus disponible.', 'This challenge is no longer available.', 'Este desafío ya no está disponible.', 'Diese Herausforderung ist nicht mehr verfügbar.', 'Questa sfida non è più disponibile.'],
+            backToSolo:     ['RETOUR SOLO', 'BACK TO SOLO', 'VOLVER AL MODO SOLO', 'ZURÜCK ZUM EINZELSPIEL', 'TORNA AL GIOCO SINGOLO'],
+            backToLobby:    ['Retour au salon', 'Back to lobby', 'Volver a la sala', 'Zurück zur Lobby', 'Torna alla sala'],
+            loadingGame:    ['Chargement de la partie…', 'Loading the game…', 'Cargando la partida…', 'Partie wird geladen…', 'Caricamento della partita…'],
+            gameUnavailable:['La partie n’est plus disponible.', 'The game is no longer available.', 'La partida ya no está disponible.', 'Die Partie ist nicht mehr verfügbar.', 'La partita non è più disponibile.'],
+            turnOf:         ['Au tour de {name}…', '{name} to move…', 'Le toca a {name}…', '{name} ist am Zug…', 'Tocca a {name}…'],
+            youAreWhite:    [' — vous avez les Blancs', ' — you play White', ' — juegas con blancas', ' — Sie spielen Weiß', ' — giochi con il Bianco'],
+            youAreBlack:    [' — vous avez les Noirs', ' — you play Black', ' — juegas con negras', ' — Sie spielen Schwarz', ' — giochi con il Nero'],
+            drawClaimable:  [' (nulle réclamable)', ' (draw can be claimed)', ' (se pueden reclamar tablas)', ' (Remis beanspruchbar)', ' (patta richiedibile)'],
+            favorWhite:     [' en faveur des Blancs', ' in White’s favour', ' a favor de las blancas', ' für Weiß', ' a favore del Bianco'],
+            favorBlack:     [' en faveur des Noirs', ' in Black’s favour', ' a favor de las negras', ' für Schwarz', ' a favore del Nero'],
+            mateForWhite:   ['Les Blancs matent en {n}', 'White mates in {n}', 'Las blancas dan mate en {n}', 'Weiß setzt matt in {n}', 'Il Bianco dà matto in {n}'],
+            mateForBlack:   ['Les Noirs matent en {n}', 'Black mates in {n}', 'Las negras dan mate en {n}', 'Schwarz setzt matt in {n}', 'Il Nero dà matto in {n}'],
+            equal:          ['Égalité', 'Equal', 'Igualdad', 'Ausgeglichen', 'Parità'],
+            depth:          ['Prof.', 'Depth', 'Prof.', 'Tiefe', 'Prof.'],
+            bestMoveDot:    [' · meilleur coup ', ' · best move ', ' · mejor jugada ', ' · bester Zug ', ' · mossa migliore '],
+            forcedMove:     ['Coup forcé', 'Forced move', 'Jugada forzada', 'Erzwungener Zug', 'Mossa forzata'],
+            searching:      ['Recherche…', 'Searching…', 'Buscando…', 'Suche…', 'Ricerca…'],
+            analyzing:      ['Analyse en cours…', 'Analysing…', 'Analizando…', 'Analyse läuft…', 'Analisi in corso…'],
+            loadingEngine:  ['Chargement du moteur…', 'Loading the engine…', 'Cargando el motor…', 'Engine wird geladen…', 'Caricamento del motore…'],
+            duringYourTurn: ['Pendant votre tour', 'During your turn', 'Durante tu turno', 'Während Ihres Zuges', 'Durante il tuo turno'],
+            positions:      ['M pos.', 'M pos.', 'M pos.', 'Mio. Stell.', 'M pos.'],
+            engineWasm:     ['Moteur WebAssembly : le même que les versions Windows, Linux et Android.', 'WebAssembly engine: the same as the Windows, Linux and Android versions.', 'Motor WebAssembly: el mismo que las versiones de Windows, Linux y Android.', 'WebAssembly-Engine: dieselbe wie in den Windows-, Linux- und Android-Versionen.', 'Motore WebAssembly: lo stesso delle versioni Windows, Linux e Android.'],
+            engineFallback: ['Moteur de secours (JavaScript) : les fichiers du moteur WebAssembly sont absents. L’évaluation n’est pas disponible et l’ordinateur est plus faible.', 'Fallback engine (JavaScript): the WebAssembly engine files are missing. Evaluation is unavailable and the computer is weaker.', 'Motor de reserva (JavaScript): faltan los archivos del motor WebAssembly. La evaluación no está disponible y el ordenador es más débil.', 'Ersatz-Engine (JavaScript): Die WebAssembly-Dateien fehlen. Keine Bewertung, und der Computer spielt schwächer.', 'Motore di riserva (JavaScript): mancano i file del motore WebAssembly. La valutazione non è disponibile e il computer è più debole.'],
+        };
+        // Lettres des pièces dans la notation, propres à chaque langue (comme les autres versions)
+        const PIECE_LETTERS = {
+            fr: { k: 'R', q: 'D', r: 'T', b: 'F', n: 'C' },
+            en: { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N' },
+            es: { k: 'R', q: 'D', r: 'T', b: 'A', n: 'C' },
+            de: { k: 'K', q: 'D', r: 'T', b: 'L', n: 'S' },
+            it: { k: 'R', q: 'D', r: 'T', b: 'A', n: 'C' },
+        };
+
+        function detectBrowserLang() {
+            const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+            const code = String(nav).toLowerCase().slice(0, 2);
+            return LANGS.includes(code) ? code : 'en';
+        }
+        function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+        function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+        function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+        let i18nLang = (function () {
+            const saved = lsGet('echecs_lang');
+            return LANGS.includes(saved) ? saved : detectBrowserLang();
+        })();
+        function t(key) {
+            const row = TEXTS[key];
+            if (!row) return key;
+            return row[LANGS.indexOf(i18nLang)] || row[1];
+        }
+        function tf(key, vars) {
+            let s = t(key);
+            for (const [k, v] of Object.entries(vars || {})) s = s.split('{' + k + '}').join(v);
+            return s;
+        }
+        function setI18nLang(code) {
+            if (code === 'system') { lsSet('echecs_lang', 'system'); i18nLang = detectBrowserLang(); }
+            else if (LANGS.includes(code)) { lsSet('echecs_lang', code); i18nLang = code; }
+            else return;
+            applyStaticI18n();
+            // La notation des coups suit la langue : on la recalcule
+            rebuildSanList();
+            refreshStatus();
+            render();
+            updateAnalysisCard();
+        }
+        function applyStaticI18n() {
+            document.documentElement.lang = i18nLang;
+            document.title = t('title');
+            const titles = { settingsBtn: 'settings', onlineToggleBtn: 'online', undoBtn: 'undo', flipBtn: 'flip', themeBtn: 'theme', hintBtn: 'hintTitle' };
+            for (const [id, key] of Object.entries(titles)) {
+                const el = document.getElementById(id);
+                if (el) { el.title = t(key); el.setAttribute('aria-label', t(key)); }
+            }
+            document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+            const labels = ['beginner', 'easy', 'medium', 'advanced'];
+            for (const opt of difficultySelect.options) opt.textContent = t(labels[+opt.value]);
+            const langSel = document.getElementById('langSelect');
+            const cur = lsGet('echecs_lang') || 'system';
+            langSel.value = (cur === 'system' || LANGS.includes(cur)) ? cur : 'system';
+            langSel.options[0].textContent = t('system');
+            document.getElementById('hintBtn').innerHTML = '&#128161; ' + t('hint');
+            document.getElementById('newGameBtn').textContent = t('newGame');
+            const oh = document.getElementById('onlineHintBtn');
+            if (oh) { oh.innerHTML = '&#128161; ' + t('hint'); oh.title = t('hintTitle'); }
+            const cd = document.getElementById('claimDrawBtn');
+            if (cd) cd.textContent = t('claimDraw');
+            const rs = document.getElementById('resignBtn');
+            if (rs) rs.textContent = t('resign');
+            const bs = document.getElementById('onlineBackBtn');
+            if (bs) bs.textContent = t('leaveLobbyBtn');
+            const sw = document.getElementById('onlineSoloWaitBtn');
+            if (sw) sw.textContent = t('soloMeanwhile');
+            if (appMode === 'solo' && lobbyBg.on) renderLobbyBgNote();
+            buildBoardThemeChoices();
+            updateEngineNote();
+            updateLegend();
+        }
+
+        // ========================================================
+        // =================  RÈGLES DES ÉCHECS  ==================
+        // L'échiquier est TOUJOURS stocké dans le sens réel : rangée 0 = 8e rangée (Noirs),
+        // rangée 7 = 1re rangée (Blancs), colonne 0 = colonne a. C'est aussi la convention du
+        // serveur. Seul l'affichage se retourne quand on joue les Noirs : aucune conversion de
+        // coordonnées n'est donc nécessaire, ni pour le serveur ni pour le moteur.
+        // Pièce : { t: 'p'|'n'|'b'|'r'|'q'|'k', w: true (blanc) | false, m: a déjà bougé }
+        // Position : { board, turn: 'w'|'b', ep: {r,c}|null, half, full }
+        // Coup : { fr, fc, tr, tc, promo?, castle?: 'K'|'Q', ep?: true, dbl?: true, cap?: pièce }
+        // ========================================================
+        const KNIGHT = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        const DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]];
+        const ORTHO = [[-1,0],[1,0],[0,-1],[0,1]];
+        const ALL8 = DIAG.concat(ORTHO);
+        const API_BASE = 'api.php';
+        const VS15 = '︎';   // force le rendu texte (et non emoji) des symboles
+        const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+
+        function inB(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+        function initialPos() {
+            const b = Array.from({ length: 8 }, () => new Array(8).fill(null));
+            const back = ['r','n','b','q','k','b','n','r'];
+            for (let c = 0; c < 8; c++) {
+                b[0][c] = { t: back[c], w: false, m: false };
+                b[1][c] = { t: 'p', w: false, m: false };
+                b[6][c] = { t: 'p', w: true, m: false };
+                b[7][c] = { t: back[c], w: true, m: false };
+            }
+            return { board: b, turn: 'w', ep: null, half: 0, full: 1 };
+        }
+        function cloneBoard(b) { return b.map(row => row.map(p => p ? { ...p } : null)); }
+        function clonePos(p) { return { board: cloneBoard(p.board), turn: p.turn, ep: p.ep ? { ...p.ep } : null, half: p.half, full: p.full }; }
+
+        function attacked(b, r, c, byWhite) {
+            const pr = r + (byWhite ? 1 : -1);
+            for (const dc of [-1, 1]) {
+                const p = inB(pr, c + dc) && b[pr][c + dc];
+                if (p && p.w === byWhite && p.t === 'p') return true;
+            }
+            for (const [dr, dc] of KNIGHT) {
+                const p = inB(r + dr, c + dc) && b[r + dr][c + dc];
+                if (p && p.w === byWhite && p.t === 'n') return true;
+            }
+            for (const [dr, dc] of ALL8) {
+                const p = inB(r + dr, c + dc) && b[r + dr][c + dc];
+                if (p && p.w === byWhite && p.t === 'k') return true;
+            }
+            for (const [dirs, a, q] of [[ORTHO, 'r', 'q'], [DIAG, 'b', 'q']]) {
+                for (const [dr, dc] of dirs) {
+                    let nr = r + dr, nc = c + dc;
+                    while (inB(nr, nc)) {
+                        const p = b[nr][nc];
+                        if (p) { if (p.w === byWhite && (p.t === a || p.t === q)) return true; break; }
+                        nr += dr; nc += dc;
+                    }
+                }
+            }
+            return false;
+        }
+        function kingSquare(b, white) {
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = b[r][c]; if (p && p.t === 'k' && p.w === white) return [r, c]; }
+            return null;
+        }
+        function inCheck(b, white) {
+            const k = kingSquare(b, white);
+            return !!k && attacked(b, k[0], k[1], !white);
+        }
+
+        function pseudoMoves(pos) {
+            const b = pos.board, white = pos.turn === 'w', out = [];
+            const add = (fr, fc, tr, tc, extra) => out.push({ fr, fc, tr, tc, cap: b[tr][tc] || null, ...extra });
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const p = b[r][c];
+                if (!p || p.w !== white) continue;
+                if (p.t === 'p') {
+                    const dir = white ? -1 : 1, start = white ? 6 : 1, last = white ? 0 : 7;
+                    const push = (tr, tc, extra) => {
+                        if (tr === last) for (const pr of ['q','r','b','n']) add(r, c, tr, tc, { ...extra, promo: pr });
+                        else add(r, c, tr, tc, extra);
+                    };
+                    if (inB(r + dir, c) && !b[r + dir][c]) {
+                        push(r + dir, c);
+                        if (r === start && !b[r + 2 * dir][c]) add(r, c, r + 2 * dir, c, { dbl: true });
+                    }
+                    for (const dc of [-1, 1]) {
+                        const tr = r + dir, tc = c + dc;
+                        if (!inB(tr, tc)) continue;
+                        const q = b[tr][tc];
+                        if (q && q.w !== white) push(tr, tc);
+                        else if (!q && pos.ep && pos.ep.r === tr && pos.ep.c === tc) out.push({ fr: r, fc: c, tr, tc, ep: true, cap: b[r][tc] });
+                    }
+                } else if (p.t === 'n' || p.t === 'k') {
+                    for (const [dr, dc] of (p.t === 'n' ? KNIGHT : ALL8)) {
+                        const tr = r + dr, tc = c + dc;
+                        if (inB(tr, tc) && (!b[tr][tc] || b[tr][tc].w !== white)) add(r, c, tr, tc);
+                    }
+                    // Roque : roi et tour jamais déplacés, cases libres, roi ni en échec ni traversant une case attaquée
+                    if (p.t === 'k' && !p.m && c === 4 && !attacked(b, r, 4, !white)) {
+                        const rk = b[r][7], rq = b[r][0];
+                        if (rk && rk.t === 'r' && rk.w === white && !rk.m && !b[r][5] && !b[r][6]
+                            && !attacked(b, r, 5, !white) && !attacked(b, r, 6, !white)) add(r, c, r, 6, { castle: 'K' });
+                        if (rq && rq.t === 'r' && rq.w === white && !rq.m && !b[r][1] && !b[r][2] && !b[r][3]
+                            && !attacked(b, r, 3, !white) && !attacked(b, r, 2, !white)) add(r, c, r, 2, { castle: 'Q' });
+                    }
+                } else {
+                    const dirs = p.t === 'b' ? DIAG : p.t === 'r' ? ORTHO : ALL8;
+                    for (const [dr, dc] of dirs) {
+                        let tr = r + dr, tc = c + dc;
+                        while (inB(tr, tc)) {
+                            if (!b[tr][tc]) add(r, c, tr, tc);
+                            else { if (b[tr][tc].w !== white) add(r, c, tr, tc); break; }
+                            tr += dr; tc += dc;
+                        }
+                    }
+                }
+            }
+            return out;
+        }
+        // Applique un coup et renvoie la NOUVELLE position (l'ancienne est intacte)
+        function applyMove(pos, m) {
+            const n = clonePos(pos), b = n.board;
+            const p = { ...b[m.fr][m.fc], m: true };
+            const wasPawnOrCap = p.t === 'p' || !!m.cap;
+            b[m.fr][m.fc] = null;
+            if (m.ep) b[m.fr][m.tc] = null;
+            if (m.castle) {
+                const rc = m.castle === 'K' ? 7 : 0, nc = m.castle === 'K' ? 5 : 3;
+                b[m.fr][nc] = { ...b[m.fr][rc], m: true };
+                b[m.fr][rc] = null;
+            }
+            if (m.promo) p.t = m.promo;
+            b[m.tr][m.tc] = p;
+            n.ep = m.dbl ? { r: (m.fr + m.tr) / 2, c: m.fc } : null;
+            n.half = wasPawnOrCap ? 0 : pos.half + 1;
+            if (pos.turn === 'b') n.full = pos.full + 1;
+            n.turn = pos.turn === 'w' ? 'b' : 'w';
+            return n;
+        }
+        function legalMoves(pos) {
+            const white = pos.turn === 'w';
+            return pseudoMoves(pos).filter(m => !inCheck(applyMove(pos, m).board, white));
+        }
+        function sameMove(a, b) { return a && b && a.fr === b.fr && a.fc === b.fc && a.tr === b.tr && a.tc === b.tc && (a.promo || null) === (b.promo || null); }
+
+        // ---------- FEN ----------
+        function sqName(r, c) { return 'abcdefgh'[c] + (8 - r); }
+        function toFEN(pos) {
+            const b = pos.board, rows = [];
+            for (let r = 0; r < 8; r++) {
+                let s = '', e = 0;
+                for (let c = 0; c < 8; c++) {
+                    const p = b[r][c];
+                    if (!p) { e++; continue; }
+                    if (e) { s += e; e = 0; }
+                    s += p.w ? p.t.toUpperCase() : p.t;
+                }
+                rows.push(s + (e || ''));
+            }
+            let cas = '';
+            const can = (r, white, rc) => { const k = b[r][4], rk = b[r][rc];
+                return k && k.t === 'k' && k.w === white && !k.m && rk && rk.t === 'r' && rk.w === white && !rk.m; };
+            if (can(7, true, 7)) cas += 'K';
+            if (can(7, true, 0)) cas += 'Q';
+            if (can(0, false, 7)) cas += 'k';
+            if (can(0, false, 0)) cas += 'q';
+            // Case en passant seulement si une prise est réellement possible : sinon deux positions
+            // identiques auraient des clés différentes (répétitions manquées).
+            let ep = '-';
+            if (pos.ep) {
+                const white = pos.turn === 'w', pr = pos.ep.r + (white ? 1 : -1);
+                for (const dc of [-1, 1]) { const q = inB(pr, pos.ep.c + dc) && b[pr][pos.ep.c + dc]; if (q && q.t === 'p' && q.w === white) ep = sqName(pos.ep.r, pos.ep.c); }
+            }
+            return `${rows.join('/')} ${pos.turn} ${cas || '-'} ${ep} ${pos.half} ${pos.full}`;
+        }
+        function posKey(pos) { return toFEN(pos).split(' ').slice(0, 4).join(' '); }
+
+        // ---------- Notation algébrique (lettres de la langue choisie) ----------
+        function san(pos, m) {
+            const L = PIECE_LETTERS[i18nLang] || PIECE_LETTERS.en;
+            const p = pos.board[m.fr][m.fc];
+            let s;
+            if (m.castle) s = m.castle === 'K' ? 'O-O' : 'O-O-O';
+            else if (p.t === 'p') {
+                s = (m.cap ? 'abcdefgh'[m.fc] + 'x' : '') + sqName(m.tr, m.tc);
+                if (m.promo) s += '=' + L[m.promo];
+            } else {
+                // Lever l'ambiguïté si une autre pièce de même type peut aller sur la même case
+                const others = legalMoves(pos).filter(o => (o.fr !== m.fr || o.fc !== m.fc) && o.tr === m.tr && o.tc === m.tc
+                                                           && pos.board[o.fr][o.fc].t === p.t);
+                let dis = '';
+                if (others.length) {
+                    if (!others.some(o => o.fc === m.fc)) dis = 'abcdefgh'[m.fc];
+                    else if (!others.some(o => o.fr === m.fr)) dis = String(8 - m.fr);
+                    else dis = sqName(m.fr, m.fc);
+                }
+                s = L[p.t] + dis + (m.cap ? 'x' : '') + sqName(m.tr, m.tc);
+            }
+            const after = applyMove(pos, m);
+            if (inCheck(after.board, after.turn === 'w')) s += legalMoves(after).length ? '+' : '#';
+            return s;
+        }
+        function uciOf(m) { return sqName(m.fr, m.fc) + sqName(m.tr, m.tc) + (m.promo || ''); }
+        function moveFromUci(pos, uci) {
+            if (!uci) return null;
+            return legalMoves(pos).find(m => uciOf(m) === uci) || null;
+        }
+
+        // ---------- Fin de partie ----------
+        function insufficientMaterial(b) {
+            const minors = [];
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const p = b[r][c];
+                if (!p || p.t === 'k') continue;
+                if (p.t === 'p' || p.t === 'r' || p.t === 'q') return false;
+                minors.push({ t: p.t, sq: (r + c) % 2 });
+            }
+            if (minors.length <= 1) return true;
+            // Uniquement des fous, tous sur des cases de même couleur
+            return minors.every(x => x.t === 'b') && minors.every(x => x.sq === minors[0].sq);
+        }
+        // Solo : fin automatique (comme sous Windows et Linux). Renvoie null si la partie continue.
+        function gameResult(pos, keys) {
+            const legal = legalMoves(pos);
+            if (!legal.length) return inCheck(pos.board, pos.turn === 'w') ? { mate: true, winnerWhite: pos.turn === 'b' } : { draw: 'drawStalemate' };
+            const key = keys[keys.length - 1];
+            if (keys.filter(k => k === key).length >= 3) return { draw: 'drawRepetition' };
+            if (pos.half >= 100) return { draw: 'draw50' };
+            if (insufficientMaterial(pos.board)) return { draw: 'drawMaterial' };
+            return null;
+        }
+
+        // ---------- IA JavaScript de secours (si le moteur WebAssembly est absent) ----------
+        const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+        const CENTER = [0, 1, 2, 3, 3, 2, 1, 0];
+        function evalWhite(b) {
+            let s = 0;
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const p = b[r][c];
+                if (!p) continue;
+                let v = VAL[p.t];
+                if (p.t === 'n' || p.t === 'b') v += 6 * (CENTER[r] + CENTER[c]);
+                if (p.t === 'p') v += 8 * (p.w ? 6 - r : r - 1) + (c >= 2 && c <= 5 ? 6 : 0);
+                s += p.w ? v : -v;
+            }
+            return s;
+        }
+        function negamax(pos, depth, alpha, beta, ply) {
+            const legal = legalMoves(pos);
+            const sign = pos.turn === 'w' ? 1 : -1;
+            if (!legal.length) return inCheck(pos.board, pos.turn === 'w') ? -100000 + ply : 0;
+            const stand = sign * evalWhite(pos.board);
+            if (depth <= 0) {
+                if (stand >= beta || depth < -3) return stand;
+                alpha = Math.max(alpha, stand);
+            }
+            const moves = (depth <= 0 ? legal.filter(m => m.cap || m.promo) : legal)
+                .sort((a, b) => ((b.cap ? VAL[b.cap.t] : 0) + (b.promo ? 800 : 0)) - ((a.cap ? VAL[a.cap.t] : 0) + (a.promo ? 800 : 0)));
+            let best = depth <= 0 ? stand : -Infinity;
+            for (const m of moves) {
+                const v = -negamax(applyMove(pos, m), depth - 1, -beta, -alpha, ply + 1);
+                if (v > best) best = v;
+                if (v > alpha) alpha = v;
+                if (alpha >= beta) break;
+            }
+            return best;
+        }
+        const JS_LEVELS = [{ depth: 1, tol: 150 }, { depth: 2, tol: 60 }, { depth: 2, tol: 15 }, { depth: 3, tol: 0 }];
+        function jsBestMove(pos, level) {
+            const cfg = JS_LEVELS[level] || JS_LEVELS[2];
+            const scored = legalMoves(pos).map(m => ({ m, v: -negamax(applyMove(pos, m), cfg.depth - 1, -Infinity, Infinity, 1) }));
+            scored.sort((a, b) => b.v - a.v);
+            const ok = scored.filter(x => x.v >= scored[0].v - cfg.tol);
+            return ok[Math.floor(Math.random() * ok.length)].m;
+        }
+
+        // ========================================================
+        // ======================  ÉTAT  ===========================
+        // ========================================================
+        let appMode = 'solo';
+        let pos = initialPos();
+        let humanWhite = lsGet('echecs_play_black') !== '1';   // solo : couleur choisie (« ⇅ »)
+        let gameOver = false;
+        let aiThinking = false;
+        let aiToken = 0;
+        let selected = null;            // { r, c }
+        let currentLegal = [];
+        let undoStack = [];             // solo : états avant chaque coup du joueur
+        let history = [];               // [{ pos (avant), move }] : liste des coups et notation
+        let sanList = [];
+        let gameFens = [toFEN(pos)];    // toutes les positions de la partie (répétitions, moteur)
+        let lastMove = null;
+        let level = 2;
+
+        const boardEl = document.getElementById('board');
+        const statusBar = document.getElementById('statusBar');
+        const undoBtn = document.getElementById('undoBtn');
+        const flipBtn = document.getElementById('flipBtn');
+        const onlineToggleBtn = document.getElementById('onlineToggleBtn');
+        const soloControls = document.getElementById('soloControls');
+        const onlineControls = document.getElementById('onlineControls');
+        const onlinePanel = document.getElementById('onlinePanel');
+        const difficultySelect = document.getElementById('difficulty');
+
+        function applyDifficultySelection() {
+            level = Math.max(0, Math.min(3, parseInt(difficultySelect.value, 10) || 0));
+            lsSet('echecs_level', String(level));
+        }
+        if (/^[0-3]$/.test(lsGet('echecs_level') || '')) difficultySelect.value = lsGet('echecs_level');
+        applyDifficultySelection();
+        difficultySelect.addEventListener('change', applyDifficultySelection);
+
+        function myWhite() { return appMode === 'online' ? onlineMyWhite : humanWhite; }
+        function myTurnColor() { return myWhite() ? 'w' : 'b'; }
+        function humanToMove() {
+            if (appMode === 'solo') return !gameOver && !aiThinking && pos.turn === myTurnColor();
+            return !!online.gameId && online.myTurn && !onlineGameEndedShown;
+        }
+
+        // Légende : vos pièces et celles de l'adversaire, pièces prises et avance matérielle
+        function updateLegend() {
+            const white = myWhite();
+            document.getElementById('meDot').className = 'legend-dot ' + (white ? 'w' : 'b');
+            document.getElementById('oppDot').className = 'legend-dot ' + (white ? 'b' : 'w');
+            document.getElementById('legendMeLabel').textContent = t('you') + ' (' + t(white ? 'whites' : 'blacks') + ')';
+            document.getElementById('legendAiLabel').textContent = appMode === 'online' ? (onlineOpponent || t('player')) : t('ai');
+        }
+        const START_COUNT = { q: 1, r: 2, b: 2, n: 2, p: 8 };
+        function updateMaterial() {
+            const cnt = { true: { q: 0, r: 0, b: 0, n: 0, p: 0 }, false: { q: 0, r: 0, b: 0, n: 0, p: 0 } };
+            let mat = 0;
+            for (const row of pos.board) for (const p of row) if (p && p.t !== 'k') { cnt[p.w][p.t]++; mat += (p.w ? 1 : -1) * VAL[p.t]; }
+            // Pièces prises PAR un camp = pièces manquantes de l'autre camp
+            const taken = (byWhite) => ['q','r','b','n','p'].map(k => GLYPH[k] + VS15).map((g, i) => {
+                const k = ['q','r','b','n','p'][i];
+                return g.repeat(Math.max(0, START_COUNT[k] - cnt[!byWhite][k]));
+            }).join('');
+            const white = myWhite();
+            document.getElementById('meCaptured').textContent = taken(white);
+            document.getElementById('oppCaptured').textContent = taken(!white);
+            const myAdv = Math.round((white ? mat : -mat) / 100);
+            document.getElementById('meAdv').textContent = myAdv > 0 ? '+' + myAdv : '';
+            document.getElementById('oppAdv').textContent = myAdv < 0 ? '+' + (-myAdv) : '';
+        }
+
+        // ========== FENÊTRE DE MESSAGE ==========
+        const modalOverlay = document.getElementById('modalOverlay');
+        let modalTag = null;   // 'defi' : boîte « défi reçu » affichée pendant le jeu solo
+        function showModal(message, buttons) {
+            modalTag = null;
+            document.getElementById('modalMessage').textContent = message;
+            const actions = document.getElementById('modalActions');
+            actions.innerHTML = '';
+            buttons.forEach(btn => {
+                const b = document.createElement('button');
+                b.textContent = btn.label;
+                b.className = btn.primary ? 'modal-btn-primary' : 'modal-btn-secondary';
+                b.onclick = () => { modalOverlay.classList.remove('active'); if (btn.onClick) btn.onClick(); };
+                actions.appendChild(b);
+            });
+            modalOverlay.classList.add('active');
+        }
+        function escapeHtml(str) { const d = document.createElement('div'); d.textContent = str == null ? '' : String(str); return d.innerHTML; }
+
+        // ========== THÈME ==========
+        let isDarkTheme = true;
+        function applyTheme(dark) {
+            isDarkTheme = dark;
+            document.body.classList.toggle('dark', dark);
+            document.getElementById('iconSun').style.display = dark ? 'inline' : 'none';
+            document.getElementById('iconMoon').style.display = dark ? 'none' : 'inline';
+            lsSet('echecs_dark', dark ? '1' : '0');
+            applyBoardTheme();
+        }
+        // Couleurs de l'échiquier (mêmes thèmes que Windows et Linux) : [clair, sombre, cadre]
+        const BOARD_THEMES = {
+            vert: { nomKey: 'themeGreen', light: ['#eeeed2', '#769656', '#8b5a3c'], dark: ['#b8b6a3', '#4b7042', '#14100a'] },
+            bois: { nomKey: 'themeWood',  light: ['#e8d9c3', '#a47449', '#4a3423'], dark: ['#c9b491', '#7c5a3a', '#2a1e14'] },
+            bleu: { nomKey: 'themeBlue',  light: ['#dee3e6', '#8ca2ad', '#4a5c68'], dark: ['#a8b4bb', '#5f7683', '#0f1a20'] },
+            gris: { nomKey: 'themeGray',  light: ['#e8e8e8', '#a0a0a0', '#5a5a5a'], dark: ['#b0b0b0', '#6e6e6e', '#1a1a1a'] },
+            brun: { nomKey: 'themeBrown', light: ['#f0d9b5', '#b58863', '#6b4226'], dark: ['#c9ad86', '#8c6544', '#1a120a'] },
+        };
+        let boardThemeKey = BOARD_THEMES[lsGet('echecs_board_theme')] ? lsGet('echecs_board_theme') : 'vert';
+        function applyBoardTheme() {
+            const th = BOARD_THEMES[boardThemeKey];
+            const [clair, sombre, cadre] = isDarkTheme ? th.dark : th.light;
+            const s = document.body.style;
+            s.setProperty('--light-square', clair);
+            s.setProperty('--dark-square', sombre);
+            s.setProperty('--board-frame', cadre);
+        }
+        function buildBoardThemeChoices() {
+            const box = document.getElementById('boardThemeChoices');
+            box.innerHTML = '';
+            for (const [key, th] of Object.entries(BOARD_THEMES)) {
+                const [clair, sombre] = isDarkTheme ? th.dark : th.light;
+                const btn = document.createElement('button');
+                btn.className = 'theme-choice' + (key === boardThemeKey ? ' selected' : '');
+                const prev = document.createElement('span');
+                prev.className = 'theme-preview';
+                [clair, sombre, sombre, clair].forEach(col => { const d = document.createElement('span'); d.style.background = col; prev.appendChild(d); });
+                btn.appendChild(prev);
+                const label = document.createElement('span'); label.textContent = t(th.nomKey); btn.appendChild(label);
+                btn.onclick = () => { boardThemeKey = key; lsSet('echecs_board_theme', key); applyBoardTheme(); buildBoardThemeChoices(); };
+                box.appendChild(btn);
+            }
+        }
+        applyTheme(lsGet('echecs_dark') !== '0');
+        document.getElementById('themeBtn').onclick = () => { applyTheme(!isDarkTheme); buildBoardThemeChoices(); };
+
+        // ========================================================
+        // ===================  ÉCHIQUIER (rendu)  =================
+        // ========================================================
+        let squareEls = [];   // [rangée affichée][colonne affichée]
+        function viewFlipped() { return !myWhite(); }
+        function realOf(vr, vc) { return viewFlipped() ? [7 - vr, 7 - vc] : [vr, vc]; }
+        function buildBoardDOM() {
+            boardEl.innerHTML = '';
+            squareEls = [];
+            for (let vr = 0; vr < 8; vr++) {
+                squareEls.push([]);
+                for (let vc = 0; vc < 8; vc++) {
+                    const sq = document.createElement('div');
+                    sq.className = 'square';
+                    sq.onclick = () => { const [r, c] = realOf(vr, vc); handleSquareClick(r, c); };
+                    squareEls[vr].push(sq);
+                    boardEl.appendChild(sq);
+                }
+            }
+        }
+        // Taille des pièces proportionnelle aux cases
+        new ResizeObserver(() => {
+            const w = boardEl.clientWidth - 2 * parseFloat(getComputedStyle(boardEl).paddingLeft || 0);
+            boardEl.style.setProperty('--sq', (w / 8).toFixed(1) + 'px');
+        }).observe(boardEl);
+
+        function pieceHtml(p) { return `<span class="piece ${p.w ? 'w' : 'b'}">${GLYPH[p.t]}${VS15}</span>`; }
+
+        function render() {
+            undoBtn.disabled = !(appMode === 'solo' && undoStack.length > 0 && !aiThinkingBlocksUndo());
+            flipBtn.disabled = appMode !== 'solo';
+            updateHintButtons();
+            updateMaterial();
+
+            const best = shownBestMove();
+            const dests = new Map();   // "r-c" -> capture ?
+            if (selected) currentLegal.filter(m => m.fr === selected.r && m.fc === selected.c)
+                                      .forEach(m => dests.set(m.tr + '-' + m.tc, !!m.cap));
+            const checkSq = inCheck(pos.board, pos.turn === 'w') ? kingSquare(pos.board, pos.turn === 'w') : null;
+
+            for (let vr = 0; vr < 8; vr++) for (let vc = 0; vc < 8; vc++) {
+                const [r, c] = realOf(vr, vc);
+                const sq = squareEls[vr][vc];
+                sq.className = 'square ' + ((r + c) % 2 ? 'dark' : 'light');
+                let h = '';
+                if (lastMove && ((lastMove.fr === r && lastMove.fc === c) || (lastMove.tr === r && lastMove.tc === c))) h += '<div class="ov lm"></div>';
+                if (checkSq && checkSq[0] === r && checkSq[1] === c) h += '<div class="ov chk"></div>';
+                if (selected && selected.r === r && selected.c === c) h += '<div class="ov sel"></div>';
+                if (best && best.fr === r && best.fc === c) h += '<div class="ov bf"></div>';
+                if (optCoords) {
+                    if (vc === 0) h += `<span class="co rank">${8 - r}</span>`;
+                    if (vr === 7) h += `<span class="co file">${'abcdefgh'[c]}</span>`;
+                }
+                const p = pos.board[r][c];
+                if (p) h += pieceHtml(p);
+                const k = r + '-' + c;
+                if (dests.has(k)) h += `<div class="mk ${dests.get(k) ? 'ring' : 'dot'}"></div>`;
+                else if (best && best.tr === r && best.tc === c) h += `<div class="mk ${best.cap ? 'bring' : 'bdot'}"></div>`;
+                sq.innerHTML = h;
+            }
+        }
+        function rebuildSanList() { sanList = history.map(hm => san(hm.pos, hm.move)); }
+
+        // Joue un coup sur la position courante (solo comme en ligne) et met tout à jour
+        function recordMove(m) {
+            history.push({ pos, move: m });
+            sanList.push(san(pos, m));
+            pos = applyMove(pos, m);
+            gameFens.push(toFEN(pos));
+            lastMove = m;
+            selected = null;
+            currentLegal = legalMoves(pos);
+            playMoveSound(!!m.cap);
+        }
+
+        function refreshStatus() {
+            statusBar.classList.remove('check');
+            if (appMode === 'online') { if (online.lastState) applyOnlineStatus(online.lastState); return; }
+            if (gameOver) return;
+            if (aiThinking) { statusBar.textContent = t('aiThinking'); return; }
+            const chk = inCheck(pos.board, pos.turn === 'w');
+            statusBar.textContent = chk ? t('checkYourTurn') : t('yourTurn');
+            statusBar.classList.toggle('check', chk);
+        }
+
+        // ========================================================
+        // =====================  MODE SOLO  =======================
+        // ========================================================
+        function newGame() {
+            stopOnlinePollingIfAny();
+            appMode = 'solo';
+            applyDifficultySelection();
+            updateModeVisibility();
+            pos = initialPos();
+            gameOver = false;
+            aiThinking = false;
+            selected = null;
+            undoStack = [];
+            history = []; sanList = [];
+            gameFens = [toFEN(pos)];
+            lastMove = null;
+            currentLegal = legalMoves(pos);
+            aiToken++;
+            Engine.cancelAll();
+            if (Engine.worker) Engine.worker.postMessage({ type: 'newGame' });
+            updateLegend();
+            buildBoardDOM();
+            boardEl.classList.remove('disabled');
+            refreshStatus();
+            positionChanged();
+            render();
+            if (pos.turn !== myTurnColor()) startAiTurn();   // vous avez les Noirs : l'ordinateur commence
+        }
+        function gameInProgress() { return appMode === 'solo' && !gameOver && history.length > 0; }
+        document.getElementById('newGameBtn').onclick = () => {
+            if (!gameInProgress()) { newGame(); return; }
+            showModal(t('newGameConfirm'), [
+                { label: t('newGame'), primary: true, onClick: newGame },
+                { label: t('continue'), primary: false },
+            ]);
+        };
+        flipBtn.onclick = () => {
+            if (appMode !== 'solo') return;
+            const go = () => { humanWhite = !humanWhite; lsSet('echecs_play_black', humanWhite ? '0' : '1'); newGame(); };
+            if (!gameInProgress()) { go(); return; }
+            showModal(t('flipConfirm'), [
+                { label: t('newGame'), primary: true, onClick: go },
+                { label: t('continue'), primary: false },
+            ]);
+        };
+
+        function snapshot() { return { pos, history: history.slice(), sanList: sanList.slice(), gameFens: gameFens.slice(), lastMove, gameOver }; }
+        function aiThinkingBlocksUndo() { return false; }   // annuler pendant que l'ordinateur réfléchit est permis
+        function undo() {
+            if (appMode !== 'solo' || !undoStack.length) return;
+            aiToken++;            // un coup de l'ordinateur en cours de calcul est abandonné
+            Engine.cancelAll();
+            const s = undoStack.pop();
+            ({ pos, history, sanList, gameFens, lastMove } = s);
+            gameOver = false;
+            aiThinking = false;
+            selected = null;
+            currentLegal = legalMoves(pos);
+            boardEl.classList.remove('disabled');
+            refreshStatus();
+            positionChanged();
+            render();
+        }
+        undoBtn.onclick = undo;
+
+        // Une seule indication à la fois : choisir une pièce (en vert) masque le meilleur coup
+        // jusqu'au coup suivant ; l'indice le réaffiche.
+        let bestHiddenToken = -1;
+        function selectPiece(r, c) { selected = { r, c }; hintMove = null; bestHiddenToken = posToken; }
+
+        // Coup montré en bleu : indice demandé, sinon meilleur coup de l'analyse (option)
+        function shownBestMove() {
+            if (selected || !humanToMove()) return null;
+            if (hintMove) return hintMove;
+            if (!optBest || bestHiddenToken === posToken || analysis.token !== posToken || !analysis.text) return null;
+            return moveFromUci(pos, analysis.text);
+        }
+
+        function handleSquareClick(r, c) {
+            if (!humanToMove()) return;
+            const piece = pos.board[r][c];
+            const mine = piece && piece.w === myWhite();
+            // Sans sélection : toucher l'arrivée du coup bleu le joue (comme les autres versions)
+            if (!selected && !mine) {
+                const best = shownBestMove();
+                if (best && best.tr === r && best.tc === c) { playHumanMove(best); return; }
+            }
+            if (selected) {
+                const cands = currentLegal.filter(m => m.fr === selected.r && m.fc === selected.c && m.tr === r && m.tc === c);
+                if (cands.length === 1) { playHumanMove(cands[0]); return; }
+                if (cands.length > 1) {   // promotion
+                    if (optAutoQueen) { playHumanMove(cands.find(m => m.promo === 'q')); return; }
+                    askPromotion(cands, m => playHumanMove(m));
+                    return;
+                }
+                if (mine && currentLegal.some(m => m.fr === r && m.fc === c)) {
+                    if (selected.r === r && selected.c === c) selected = null; else selectPiece(r, c);
+                    render(); return;
+                }
+                selected = null; render(); return;
+            }
+            if (mine && currentLegal.some(m => m.fr === r && m.fc === c)) { selectPiece(r, c); render(); }
+        }
+
+        function askPromotion(cands, done) {
+            const modal = document.getElementById('promoModal');
+            const box = document.getElementById('promoChoices');
+            box.innerHTML = '';
+            for (const pr of ['q', 'r', 'b', 'n']) {
+                const m = cands.find(x => x.promo === pr);
+                const b = document.createElement('button');
+                b.innerHTML = pieceHtml({ t: pr, w: myWhite() });
+                b.onclick = () => { modal.classList.remove('active'); done(m); };
+                box.appendChild(b);
+            }
+            document.getElementById('promoCancel').onclick = () => { modal.classList.remove('active'); selected = null; render(); };
+            modal.classList.add('active');
+        }
+
+        function playHumanMove(m) {
+            if (appMode === 'online') { sendOnlineMove(m); return; }
+            undoStack.push(snapshot());
+            recordMove(m);
+            positionChanged();
+            if (checkSoloEnd()) return;
+            startAiTurn();
+        }
+
+        function checkSoloEnd() {
+            const res = gameResult(pos, gameFens.map(f => f.split(' ').slice(0, 4).join(' ')));
+            if (!res) return false;
+            gameOver = true;
+            aiThinking = false;
+            boardEl.classList.add('disabled');
+            const won = res.mate && res.winnerWhite === humanWhite;
+            statusBar.classList.remove('check');
+            statusBar.textContent = res.mate ? (won ? t('victory') : t('defeat')) : t('gameDraw');
+            positionChanged();
+            render();
+            const msg = res.mate ? (won ? t('mateWon') : t('mateLostAi')) : t('gameDraw') + '.\n' + t(res.draw);
+            showModal(msg, [{ label: t('newGame'), primary: true, onClick: newGame }, { label: t('close'), primary: false }]);
+            return true;
+        }
+
+        // Durée minimale ressentie de réflexion pour les niveaux rapides
+        const MIN_THINK_MS = 500;
+        function startAiTurn() {
+            aiThinking = true;
+            boardEl.classList.add('disabled');
+            refreshStatus();
+            render();
+            setTimeout(runAiTurn, 30);
+        }
+        async function runAiTurn() {
+            const token = aiToken;
+            const t0 = performance.now();
+            let move = null;
+            if (Engine.usable()) {
+                const res = await Engine.search({ positions: gameFens.slice(), level, timeMs: 0, analysis: false }, null, true);
+                if (token !== aiToken || appMode !== 'solo') return;   // annulé entre-temps
+                if (res && res.ok && res.best) move = moveFromUci(pos, res.best);
+            }
+            if (!move) move = jsBestMove(pos, level);   // moteur de secours
+            const remaining = MIN_THINK_MS - (performance.now() - t0);
+            if (remaining > 0) setTimeout(() => { if (token === aiToken) finishAiTurn(move); }, remaining);
+            else finishAiTurn(move);
+        }
+        function finishAiTurn(move) {
+            aiThinking = false;
+            recordMove(move);
+            if (checkSoloEnd()) return;
+            boardEl.classList.remove('disabled');
+            refreshStatus();
+            positionChanged();
+            render();
+        }
+
+        // ========================================================
+        // ====================  MODE EN LIGNE  ====================
+        // Protocole du serveur (api.php) : player1 = Blancs, player2 = Noirs ; l'échiquier
+        // renvoyé est dans le même sens que le nôtre. Le serveur ne transmet pas le coup joué :
+        // on le retrouve en cherchant le coup légal qui mène de la position connue à la nouvelle.
+        // ========================================================
+        const online = { token: null, pseudo: null, state: 'idle', pollTimer: null, currentChallengeId: null, gameId: null,
+                         myTurn: false, lastState: null, resigned: false };
+        let lastPlayers = [], lastChallenges = [];
+        let onlineGameEndedShown = false;
+        let onlineMyWhite = true;
+        let onlineOpponent = null;
+
+        async function apiCall(action, params = {}) {
+            try {
+                const res = await fetch(API_BASE, { method: 'POST', body: new URLSearchParams({ action, ...params }) });
+                return await res.json();
+            } catch (e) { return { error: 'network_error' }; }
+        }
+        function stopOnlinePollingIfAny() {
+            if (online.pollTimer) { clearInterval(online.pollTimer); clearTimeout(online.pollTimer); }
+            online.pollTimer = null;
+        }
+        // Vue salon : en mode en ligne tant qu'aucune partie n'est en cours (connexion, salon, défi envoyé)
+        function syncLobbyView() {
+            document.querySelector('.calculator').classList.toggle('lobby-view', appMode === 'online' && online.state !== 'battle');
+        }
+        function updateModeVisibility() {
+            syncLobbyView();
+            const solo = appMode === 'solo';
+            soloControls.style.display = solo ? 'flex' : 'none';
+            onlineControls.style.display = solo ? 'none' : 'flex';
+            onlineToggleBtn.classList.toggle('active', !solo || lobbyBg.on);
+            onlinePanel.style.display = (!solo && (online.state === 'lobby' || online.state === 'waiting')) || (solo && lobbyBg.on) ? 'block' : 'none';
+            if (solo && lobbyBg.on) renderLobbyBgNote();
+        }
+        function buildOnlineControlsDefault() {
+            // « Jouer en solo en attendant » garde l'inscription au salon (voir lobbyBg) ;
+            // « Quitter le salon » revient au jeu solo sans rester inscrit.
+            onlineControls.innerHTML = '<button class="btn accent" id="onlineSoloWaitBtn">' + t('soloMeanwhile') + '</button>' +
+                                       '<button class="btn" id="onlineBackBtn">' + t('leaveLobbyBtn') + '</button>';
+            document.getElementById('onlineSoloWaitBtn').onclick = playSoloInLobby;
+            document.getElementById('onlineBackBtn').onclick = switchToSoloMode;
+        }
+
+        // ---- Inscrit au salon tout en jouant contre l'ordinateur ----
+        // Le salon continue d'être sondé en arrière-plan ; un défi reçu ouvre une boîte
+        // Accepter / Refuser par-dessus la partie solo.
+        const lobbyBg = { on: false, timer: null, promptId: 0, declined: new Set(), busy: false };
+        function stopLobbyBg() {
+            if (lobbyBg.timer) clearInterval(lobbyBg.timer);
+            lobbyBg.timer = null; lobbyBg.on = false; lobbyBg.promptId = 0;
+            if (modalTag === 'defi') { modalOverlay.classList.remove('active'); modalTag = null; }
+        }
+        async function playSoloInLobby() {
+            if (!online.token || online.state === 'battle') return;
+            if (online.state === 'waiting') await cancelChallenge();
+            stopOnlinePollingIfAny();
+            online.state = 'idle';
+            lobbyBg.on = true; lobbyBg.promptId = 0;
+            newGame();                       // repasse en mode solo et met l'affichage à jour
+            if (lobbyBg.timer) clearInterval(lobbyBg.timer);
+            lobbyBg.timer = setInterval(lobbyBgTick, 2000);
+        }
+        function renderLobbyBgNote() {
+            onlinePanel.innerHTML = `<div class="online-pseudo" style="margin-bottom:0">${escapeHtml(t('inLobbyAs'))} <b>${escapeHtml(online.pseudo)}</b> · ${escapeHtml(t('lobbyBgHint'))}<br>
+                <a href="#" id="lobbyBgOpen" style="color:inherit">${escapeHtml(t('openLobby'))}</a> · <a href="#" id="lobbyBgLeave" style="color:inherit">${escapeHtml(t('leaveLobby'))}</a></div>`;
+            document.getElementById('lobbyBgOpen').onclick = e => { e.preventDefault(); switchToOnlineMode(); };
+            document.getElementById('lobbyBgLeave').onclick = e => { e.preventDefault(); stopLobbyBg(); updateModeVisibility(); };
+        }
+        async function lobbyBgTick() {
+            if (!lobbyBg.on || appMode !== 'solo' || lobbyBg.busy) return;
+            const res = await apiCall('poll', { token: online.token });
+            if (!lobbyBg.on || appMode !== 'solo' || lobbyBg.busy) return;
+            if (!res || res.error) {
+                if (res && res.error !== 'network_error') { stopLobbyBg(); updateModeVisibility(); }   // session expirée
+                return;
+            }
+            const pending = (res.incoming_challenges || []).filter(c => !lobbyBg.declined.has(+c.id));
+            const open = modalTag === 'defi' && modalOverlay.classList.contains('active');
+            if (open) {     // défi annulé ou expiré entre-temps : la boîte se referme seule
+                if (!pending.some(c => +c.id === lobbyBg.promptId)) { modalOverlay.classList.remove('active'); modalTag = null; lobbyBg.promptId = 0; }
+                return;
+            }
+            if (!pending.length || modalOverlay.classList.contains('active')) return;   // une autre boîte est ouverte : on attend
+            const ch = pending[0], id = +ch.id;
+            lobbyBg.promptId = id;
+            let msg = ch.from_pseudo + ' ' + t('challengesYou');
+            if (history.length && !gameOver) msg += '\n' + t('challengeAbandon');
+            playMoveSound(true);
+            showModal(msg, [
+                { label: t('accept'), primary: true, onClick: () => answerBgChallenge(id, true) },
+                { label: t('decline'), primary: false, onClick: () => answerBgChallenge(id, false) }]);
+            modalTag = 'defi';
+        }
+        async function answerBgChallenge(id, accept) {
+            lobbyBg.declined.add(id);
+            if (!accept) { apiCall('respond_challenge', { token: online.token, challenge_id: id, response: 'decline' }); return; }
+            lobbyBg.busy = true;
+            const res = await apiCall('respond_challenge', { token: online.token, challenge_id: id, response: 'accept' });
+            lobbyBg.busy = false;
+            if (!res || !res.game_id) { showModal(t('challengeGone'), [{ label: 'OK', primary: true }]); return; }
+            // La partie en ligne remplace la partie solo
+            stopLobbyBg();
+            appMode = 'online';
+            aiToken++;
+            Engine.cancelAll();
+            online.gameId = res.game_id;
+            online.state = 'battle';
+            onlineMyWhite = true; onlineOpponent = null;
+            updateModeVisibility();
+            enterOnlineBattleView();
+            updateLegend();
+            startGamePolling();
+        }
+        onlineToggleBtn.onclick = () => { if (appMode === 'solo') switchToOnlineMode(); else switchToSoloMode(); };
+
+        function resetBoardForOnline() {
+            pos = initialPos();
+            history = []; sanList = []; gameFens = [toFEN(pos)];
+            lastMove = null; selected = null; currentLegal = [];
+            undoStack = [];
+            gameOver = false; aiThinking = false;
+            online.myTurn = false; online.lastState = null;
+        }
+        function switchToOnlineMode() {
+            stopLobbyBg();
+            appMode = 'online';
+            aiToken++;
+            Engine.cancelAll();
+            onlineMyWhite = true; onlineOpponent = null;
+            resetBoardForOnline();
+            buildBoardDOM();
+            boardEl.classList.add('disabled');
+            statusBar.classList.remove('check');
+            statusBar.textContent = t('onlineMode');
+            updateLegend();
+            positionChanged();
+            render();
+            updateModeVisibility();
+            ensureOnlineRegistered();
+        }
+        function switchToSoloMode() {
+            stopLobbyBg();
+            stopOnlinePollingIfAny();
+            if (online.gameId) apiCall('leave_game', { token: online.token, game_id: online.gameId });
+            online.gameId = null;
+            online.state = 'idle';
+            appMode = 'solo';
+            newGame();
+        }
+
+        async function ensureOnlineRegistered() {
+            buildOnlineControlsDefault();
+            online.token = lsGet('echecs_token');
+            online.pseudo = lsGet('echecs_pseudo');
+            if (online.token) {
+                const res = await apiCall('poll', { token: online.token });
+                if (res && !res.error) {
+                    online.state = 'lobby';
+                    handlePollResult(res);
+                    if (online.state !== 'battle') startLobbyPolling();
+                    return;
+                }
+                lsDel('echecs_token');
+                online.token = null;
+            }
+            let pseudo = await askPseudo(online.pseudo || t('player'));
+            if (pseudo === null) { switchToSoloMode(); return; }
+            pseudo = pseudo.trim().slice(0, 20);
+            const reg = await apiCall('register', { pseudo, client: 'web' });
+            if (appMode !== 'online') return;
+            if (!reg || reg.error) {
+                showModal(t('connectFail'), [{ label: 'OK', primary: true }]);
+                switchToSoloMode();
+                return;
+            }
+            online.token = reg.token;
+            online.pseudo = reg.pseudo;
+            lsSet('echecs_token', online.token);
+            lsSet('echecs_pseudo', online.pseudo);
+            online.state = 'lobby';
+            updateModeVisibility();
+            renderOnlineLobby([], []);
+            startLobbyPolling();
+        }
+
+        function startLobbyPolling() { stopOnlinePollingIfAny(); online.pollTimer = setInterval(pollLobbyTick, 1000); pollLobbyTick(); }
+        // Pendant une partie : sondage rapide quand l'adversaire joue, lent quand c'est à nous.
+        const POLL_MS_WAITING = 1000;
+        const POLL_MS_MY_TURN = 4000;
+        function scheduleGamePoll(delayMs) {
+            stopOnlinePollingIfAny();
+            online.pollTimer = setTimeout(async () => {
+                await pollGameTick();
+                if (appMode === 'online' && online.gameId && !onlineGameEndedShown)
+                    scheduleGamePoll(online.myTurn ? POLL_MS_MY_TURN : POLL_MS_WAITING);
+            }, delayMs);
+        }
+        function startGamePolling() { stopOnlinePollingIfAny(); pollGameTick(); scheduleGamePoll(POLL_MS_WAITING); }
+        async function pollLobbyTick() {
+            if (appMode !== 'online' || !online.token) return;
+            const res = await apiCall('poll', { token: online.token });
+            if (appMode !== 'online') return;
+            if (!res || res.error === 'not_registered') {
+                lsDel('echecs_token');
+                online.token = null;
+                stopOnlinePollingIfAny();
+                ensureOnlineRegistered();
+                return;
+            }
+            if (!res.error) handlePollResult(res);
+        }
+        function handlePollResult(res) {
+            if (res.status === 'playing' && res.game_id) {
+                if (online.state !== 'battle') {
+                    online.gameId = res.game_id;
+                    online.state = 'battle';
+                    stopOnlinePollingIfAny();
+                    enterOnlineBattleView();
+                    startGamePolling();
+                }
+                return;
+            }
+            if (online.state === 'battle') return;
+            online.state = (res.status === 'waiting' || online.currentChallengeId) ? 'waiting' : 'lobby';
+            updateModeVisibility();
+            renderOnlineLobby(res.online_players || [], res.incoming_challenges || []);
+        }
+        function renderOnlineLobby(players, challenges) {
+            lastPlayers = players; lastChallenges = challenges;
+            syncLobbyView();
+            if (appMode !== 'online' || online.state === 'battle') return;
+            let html = `<div class="online-pseudo">${escapeHtml(t('connectedAs'))} <b>${escapeHtml(online.pseudo)}</b></div>`;
+            if (challenges && challenges.length > 0) {
+                const ch = challenges[0];
+                html += `<div class="challenge-banner">
+                    <div><b>${escapeHtml(ch.from_pseudo)}</b> ${escapeHtml(t('challengesYou'))}</div>
+                    <div class="challenge-actions">
+                        <button class="btn small" onclick="respondToChallenge(${+ch.id}, 'accept')">${escapeHtml(t('accept'))}</button>
+                        <button class="btn small gray" onclick="respondToChallenge(${+ch.id}, 'decline')">${escapeHtml(t('decline'))}</button>
+                    </div>
+                </div>`;
+            }
+            if (online.state === 'waiting') {
+                html += `<div class="online-status-msg"><span>${escapeHtml(t('waitingReply'))}</span>
+                    <button class="btn small gray" onclick="cancelChallenge()">${escapeHtml(t('cancelChallenge'))}</button></div>`;
+            } else if (!players || players.length === 0) {
+                html += `<div class="online-status-msg">${escapeHtml(t('noPlayers'))}<br>${escapeHtml(t('sharePage'))}</div>`;
+            } else {
+                html += '<ul class="online-list">';
+                players.forEach((p, i) => {
+                    html += `<li><span>${escapeHtml(p.pseudo)}</span><button class="btn small" style="flex:0 0 auto;" onclick="sendChallenge(${i})">${escapeHtml(t('challenge'))}</button></li>`;
+                });
+                html += '</ul>';
+            }
+            onlinePanel.innerHTML = html;
+        }
+        async function sendChallenge(index) {
+            const target = lastPlayers[index] && lastPlayers[index].token;
+            if (!target) return;
+            const res = await apiCall('challenge', { token: online.token, target });
+            if (res && res.challenge_id) {
+                online.currentChallengeId = res.challenge_id;
+                online.state = 'waiting';
+                updateModeVisibility();
+                renderOnlineLobby(lastPlayers, lastChallenges);
+                pollChallengeStatus();
+            } else {
+                showModal(t('playerGone'), [{ label: 'OK', primary: true }]);
+            }
+        }
+        async function pollChallengeStatus() {
+            if (online.state !== 'waiting' || !online.currentChallengeId) return;
+            const res = await apiCall('challenge_status', { token: online.token, challenge_id: online.currentChallengeId });
+            if (online.state !== 'waiting') return;
+            const back = (msgKey) => {
+                online.state = 'lobby';
+                online.currentChallengeId = null;
+                updateModeVisibility();
+                renderOnlineLobby(lastPlayers, lastChallenges);
+                if (msgKey) showModal(t(msgKey), [{ label: 'OK', primary: true }]);
+            };
+            if (res && res.status === 'declined') { back('challengeRefused'); return; }
+            if (res && res.status === 'accepted') { online.currentChallengeId = null; return; }   // le sondage du salon ouvre la partie
+            if (res && (res.status === 'expired' || res.status === 'cancelled' || res.error === 'not_found')) { back('challengeNoReply'); return; }
+            setTimeout(pollChallengeStatus, 1000);
+        }
+        async function cancelChallenge() {
+            if (!online.currentChallengeId) return;
+            await apiCall('cancel_challenge', { token: online.token, challenge_id: online.currentChallengeId });
+            online.currentChallengeId = null;
+            online.state = 'lobby';
+            updateModeVisibility();
+            renderOnlineLobby(lastPlayers, lastChallenges);
+        }
+        async function respondToChallenge(challengeId, response) {
+            const res = await apiCall('respond_challenge', { token: online.token, challenge_id: challengeId, response });
+            if (response === 'accept' && res && res.game_id) {
+                online.gameId = res.game_id;
+                online.state = 'battle';
+                stopOnlinePollingIfAny();
+                enterOnlineBattleView();
+                startGamePolling();
+            } else {
+                renderOnlineLobby(lastPlayers, lastChallenges.filter(c => +c.id !== challengeId));
+            }
+        }
+
+        function enterOnlineBattleView() {
+            onlineGameEndedShown = false;
+            online.resigned = false;
+            online.colorKnown = false;
+            online.currentChallengeId = null;
+            resetBoardForOnline();
+            updateModeVisibility();
+            onlineControls.innerHTML =
+                '<button class="btn accent hint-btn" id="onlineHintBtn">&#128161; ' + t('hint') + '</button>' +
+                '<button class="btn" id="claimDrawBtn" style="display:none">' + t('claimDraw') + '</button>' +
+                '<button class="btn" id="resignBtn">' + t('resign') + '</button>';
+            document.getElementById('onlineHintBtn').onclick = showHint;
+            document.getElementById('claimDrawBtn').onclick = async () => {
+                await apiCall('claim_draw', { token: online.token, game_id: online.gameId });
+                pollGameTick();
+            };
+            document.getElementById('resignBtn').onclick = () => {
+                showModal(t('resignConfirm'), [
+                    { label: t('resign'), primary: true, onClick: async () => {
+                        online.resigned = true;
+                        await apiCall('leave_game', { token: online.token, game_id: online.gameId });
+                        pollGameTick();
+                    } },
+                    { label: t('continue'), primary: false },
+                ]);
+            };
+            statusBar.classList.remove('check');
+            statusBar.textContent = t('loadingGame');
+            boardEl.classList.add('disabled');
+            positionChanged();
+            render();
+        }
+
+        async function pollGameTick() {
+            if (appMode !== 'online' || !online.gameId) return;
+            const gameId = online.gameId;
+            const res = await apiCall('game_state', { token: online.token, game_id: gameId });
+            if (appMode !== 'online' || online.gameId !== gameId || onlineGameEndedShown) return;
+            if (!res || res.error) {
+                if (res && res.error === 'network_error') return;   // coupure passagère : on réessaie au prochain tour
+                stopOnlinePollingIfAny();
+                onlineGameEndedShown = true;
+                showModal(t('gameUnavailable'), [{ label: t('backToLobby'), primary: true, onClick: backToLobbyFromGame }]);
+                return;
+            }
+            applyOnlineGameState(res);
+        }
+
+        function serverPos(state) {
+            const b = state.board.map(row => row.map(cell => cell ? { t: cell.type, w: cell.owner === 'p1', m: !!cell.hasMoved } : null));
+            const ep = state.en_passant_target ? { r: +state.en_passant_target.r, c: +state.en_passant_target.c } : null;
+            return { board: b, turn: state.current_turn === 'p1' ? 'w' : 'b', ep, half: 0, full: 1 };
+        }
+        function sameBoard(a, b) {
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const x = a[r][c], y = b[r][c];
+                if (!!x !== !!y || (x && (x.t !== y.t || x.w !== y.w))) return false;
+            }
+            return true;
+        }
+
+        function applyOnlineGameState(state) {
+            online.lastState = state;
+            const white = state.my_side ? state.my_side === 'white' : state.my_color === 'p1';
+            const opp = state.pseudo_opponent || t('player');
+            if (white !== onlineMyWhite || opp !== onlineOpponent || !online.colorKnown) {
+                online.colorKnown = true;
+                onlineMyWhite = white; onlineOpponent = opp;
+                buildBoardDOM();   // l'échiquier se retourne pour celui qui a les Noirs
+                updateLegend();
+            }
+            // Nouvelle position : retrouver le coup joué (notation, dernier coup), sinon repartir de l'état du serveur
+            const sp = serverPos(state);
+            const same = sameBoard(pos.board, sp.board) && pos.turn === sp.turn;
+            if (!same) {
+                const m = pos.turn !== sp.turn && legalMoves(pos).find(mv => sameBoard(applyMove(pos, mv).board, sp.board));
+                if (m) recordMove(m);
+                else {
+                    sp.full = pos.full; sp.half = pos.half;
+                    pos = sp; history = []; sanList = []; gameFens = [toFEN(pos)]; lastMove = null;
+                }
+                pos.ep = sp.ep;
+                selected = null;
+                positionChanged();
+            }
+            const myTurn = state.status === 'playing' && state.current_turn === state.my_color;
+            const changedTurn = myTurn !== online.myTurn;
+            online.myTurn = myTurn;
+            currentLegal = myTurn ? legalMoves(pos) : [];
+            if (changedTurn) positionChanged();
+            boardEl.classList.toggle('disabled', !myTurn);
+            applyOnlineStatus(state);
+            render();
+
+            if (state.status === 'playing') return;
+            // Partie terminée
+            online.myTurn = false;
+            onlineGameEndedShown = true;
+            stopOnlinePollingIfAny();
+            boardEl.classList.add('disabled');
+            positionChanged();
+            render();
+            let msg;
+            if (state.status === 'abandoned') msg = online.resigned ? t('youResigned') : t('opponentLeft');
+            else if (state.status === 'draw') {
+                const key = { pat: 'drawStalemate', repetition: 'drawRepetition', '50coups': 'draw50',
+                              'auto-repetition': 'drawAutoRep', 'auto-50coups': 'drawAuto75' }[state.draw_reason] || 'drawStalemate';
+                msg = t('gameDraw') + '.\n' + t(key);
+            } else {
+                const iWon = state.status === state.my_color + '_win';
+                msg = iWon ? tf('mateWonVs', { name: opp }) : tf('mateLostVs', { name: opp });
+            }
+            showModal(msg, [{ label: t('backToLobby'), primary: true, onClick: backToLobbyFromGame }, { label: t('close'), primary: false }]);
+        }
+        function applyOnlineStatus(state) {
+            const opp = state.pseudo_opponent || t('player');
+            statusBar.classList.remove('check');
+            const cd = document.getElementById('claimDrawBtn');
+            if (cd) cd.style.display = state.status === 'playing' && state.draw_claimable ? '' : 'none';
+            if (state.status === 'playing') {
+                const myTurn = state.current_turn === state.my_color;
+                const chk = myTurn && inCheck(pos.board, pos.turn === 'w');
+                let s = myTurn ? (chk ? t('checkYourTurn') : t('yourTurn')) : tf('turnOf', { name: opp });
+                if (!history.length) s += onlineMyWhite ? t('youAreWhite') : t('youAreBlack');
+                if (state.draw_claimable) s += t('drawClaimable');
+                statusBar.textContent = s;
+                statusBar.classList.toggle('check', chk);
+            } else if (state.status === 'abandoned') {
+                statusBar.textContent = online.resigned ? t('defeat') : t('victory');
+            } else if (state.status === 'draw') {
+                statusBar.textContent = t('gameDraw');
+            } else {
+                statusBar.textContent = state.status === state.my_color + '_win' ? t('victory') : t('defeat');
+            }
+        }
+
+        function backToLobbyFromGame() {
+            if (appMode !== 'online') return;
+            stopOnlinePollingIfAny();
+            online.gameId = null;
+            onlineMyWhite = true; onlineOpponent = null;
+            resetBoardForOnline();
+            buildBoardDOM();
+            updateLegend();
+            boardEl.classList.add('disabled');
+            statusBar.classList.remove('check');
+            statusBar.textContent = t('onlineMode');
+            positionChanged();
+            render();
+            online.state = 'lobby';
+            buildOnlineControlsDefault();
+            updateModeVisibility();
+            startLobbyPolling();
+        }
+
+        async function sendOnlineMove(m) {
+            if (!humanToMove()) return;
+            const before = { pos, history: history.slice(), sanList: sanList.slice(), gameFens: gameFens.slice(), lastMove };
+            // Le coup s'affiche aussitôt ; le serveur le confirme (ou le refuse) ensuite
+            recordMove(m);
+            online.myTurn = false;
+            currentLegal = [];
+            boardEl.classList.add('disabled');
+            positionChanged();
+            render();
+            const payload = { fromR: m.fr, fromC: m.fc, toR: m.tr, toC: m.tc };
+            if (m.promo) payload.promotion = m.promo;
+            const res = await apiCall('move', { token: online.token, game_id: online.gameId, move: JSON.stringify(payload) });
+            if (!res || res.error) {
+                ({ pos, history, sanList, gameFens, lastMove } = before);   // refusé : on revient en arrière
+                online.myTurn = true;
+                currentLegal = legalMoves(pos);
+                positionChanged();
+            }
+            pollGameTick();
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (online.token) navigator.sendBeacon(API_BASE, new URLSearchParams({ action: 'leave', token: online.token }));
+        });
+
+        // ========================================================
+        // =====  MOTEUR WEBASSEMBLY (même moteur que Windows/Linux/Android)  =====
+        // chess_worker.js charge chess_engine.js/.wasm dans un Web Worker : la page ne se fige
+        // jamais pendant que l'ordinateur réfléchit. Si ces fichiers sont absents (ou si la page
+        // est ouverte en file://), on retombe sur l'IA JavaScript ci-dessus, plus faible.
+        // ========================================================
+        const ENGINE_VERSION = '8.4';   // à changer après chaque recompilation (contourne le cache)
+        const ANALYSIS_MS = window.matchMedia('(pointer: coarse)').matches ? 30000 : 60000;
+        const HINT_MS = 1500;
+
+        const Engine = {
+            worker: null, ready: false, failed: false,
+            nextId: 1, pending: new Map(),
+            usable() { return !this.failed && !!this.worker; },
+            start() {
+                if (!window.Worker || location.protocol === 'file:') { this.failed = true; updateEngineNote(); return; }
+                try { this.worker = new Worker('chess_worker.js?v=' + ENGINE_VERSION); }
+                catch (e) { this.failed = true; updateEngineNote(); return; }
+                this.ready = false;
+                this.worker.onmessage = (e) => this.onMessage(e.data);
+                this.worker.onerror = () => this.fail();
+                this.worker.postMessage({ type: 'init', version: ENGINE_VERSION });
+            },
+            fail() {
+                this.failed = true; this.ready = false;
+                if (this.worker) this.worker.terminate();
+                this.worker = null;
+                this.pending.forEach(p => p.resolve(null));
+                this.pending.clear();
+                updateEngineNote();
+                updateAnalysisCard();
+            },
+            onMessage(m) {
+                if (m.type === 'ready') { this.ready = true; updateEngineNote(); scheduleAnalysis(); return; }
+                if (m.type === 'error') { this.fail(); return; }
+                const p = this.pending.get(m.id);
+                if (!p) return;
+                if (m.type === 'info') { if (p.onInfo) p.onInfo(m); return; }
+                if (m.type === 'result') { this.pending.delete(m.id); p.resolve(m); }
+            },
+            // urgent : coup de l'ordinateur ou indice. Une recherche ne s'interrompt pas : si une
+            // autre (analyse) est en cours, on relance le worker plutôt que d'attendre sa fin.
+            search(opts, onInfo, urgent) {
+                if (!this.usable()) return Promise.resolve(null);
+                if (urgent) this.cancelAll();
+                return new Promise(resolve => {
+                    const id = this.nextId++;
+                    this.pending.set(id, { resolve, onInfo });
+                    this.worker.postMessage({ type: 'search', id, seed: Math.floor(Math.random() * 4294967296), ...opts });
+                });
+            },
+            cancelAll() {
+                if (!this.worker || this.pending.size === 0) return;
+                this.pending.forEach(p => p.resolve(null));
+                this.pending.clear();
+                this.worker.terminate();
+                this.worker = null;
+                this.start();
+            },
+        };
+
+        // ---------- Analyse pendant votre tour (évaluation / meilleur coup) ----------
+        let hintMove = null;
+        let posToken = 0;   // incrémenté à chaque changement de position
+        function positionChanged() {
+            posToken++;
+            hintMove = null;
+            // L'analyse de la position précédente est devenue inutile : on l'arrête tout de suite.
+            if (analysis.running) { analysis.running = false; Engine.cancelAll(); }
+            scheduleAnalysis();
+        }
+        let optEval = lsGet('echecs_show_eval') === '1';
+        let optBest = lsGet('echecs_show_best') === '1';
+        let optCoords = lsGet('echecs_coords') !== '0';
+        let optAutoQueen = lsGet('echecs_autoqueen') === '1';
+        let optSound = lsGet('echecs_sound') !== '0';
+
+        // ---------- Sons des coups (option « Sons ») ----------
+        // Les mêmes clics que sous Windows et Linux : un clic à 700 Hz pour un coup, deux clics
+        // à 520 Hz pour une prise. Synthétisés à la volée, aucun fichier son. Le contexte audio
+        // n'est créé qu'au premier coup : les navigateurs l'interdisent avant un geste.
+        let audioCtx = null;
+        function playMoveSound(capture) {
+            if (!optSound) return;
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                if (!audioCtx) audioCtx = new AC();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const click = (delay, freq) => {
+                    const t0 = audioCtx.currentTime + delay;
+                    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.0001, t0);
+                    gain.gain.exponentialRampToValueAtTime(0.25, t0 + 0.004);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
+                    osc.connect(gain).connect(audioCtx.destination);
+                    osc.start(t0);
+                    osc.stop(t0 + 0.07);
+                };
+                if (capture) { click(0, 520); click(0.07, 520); } else click(0, 700);
+            } catch (e) {}
+        }
+        let analysis = { token: -1 };
+        function analysisWanted() { return (optEval || optBest) && humanToMove() && Engine.usable(); }
+        function scheduleAnalysis() {
+            const token = posToken;
+            if (analysis.token !== token) analysis = { token, depth: 0, score: 0, mate: 0, text: '', nodes: 0, timeMs: 0, legal: -1, running: false, done: false };
+            if (analysisWanted() && !analysis.running && !analysis.done && !document.hidden) {
+                analysis.running = true;
+                analysis.startedAt = performance.now();
+                const sign = pos.turn === 'w' ? 1 : -1;   // scores du moteur : camp au trait -> Blancs
+                const textNow = () => analysis.text;
+                Engine.search({ positions: gameFens.slice(), level: 3, timeMs: ANALYSIS_MS, analysis: true }, (info) => {
+                    if (analysis.token !== token) return;
+                    const changed = textNow() !== info.text;
+                    analysis.depth = info.depth; analysis.score = sign * info.score; analysis.mate = sign * info.mate;
+                    analysis.text = info.text; analysis.nodes = info.nodes;
+                    updateAnalysisCard();
+                    if (optBest && changed && !selected) render();
+                }).then(res => {
+                    if (analysis.token !== token) return;
+                    analysis.running = false;
+                    if (!res || !res.ok) { updateAnalysisCard(); return; }
+                    analysis.done = true;
+                    analysis.timeMs = performance.now() - analysis.startedAt;
+                    analysis.legal = res.legal;
+                    if (res.best) analysis.text = res.best;
+                    if (res.legal > 0) { analysis.depth = res.depth; analysis.score = sign * res.score; analysis.mate = sign * res.mate; analysis.nodes = res.nodes; }
+                    updateAnalysisCard();
+                    if (optBest && !selected) render();
+                });
+            }
+            updateAnalysisCard();
+        }
+        const analysisCard = document.getElementById('analysisCard');
+        function fmtNum(x, digits) { const s = x.toFixed(digits); return i18nLang === 'en' ? s : s.replace('.', ','); }
+        function updateAnalysisCard() {
+            const show = (optEval || optBest) && !Engine.failed;
+            analysisCard.hidden = !show;
+            if (!show) return;
+            const current = analysis.token === posToken && (analysis.depth > 0 || analysis.done);
+            const mine = humanToMove();
+            const verdictEl = document.getElementById('analysisVerdict');
+            document.getElementById('analysisTitle').textContent = optEval ? t('evaluation') : t('bestMove');
+            verdictEl.classList.toggle('best', !optEval);
+            const bestMove = current && analysis.text ? moveFromUci(pos, analysis.text) : null;
+            const bestSan = bestMove ? san(pos, bestMove) : '';
+            let verdict = '', share = 0.5;
+            if (optEval) {
+                const s = analysis.score, mt = analysis.mate;
+                if (!mine) verdict = gameOver || onlineGameEndedShown ? '—' : t('duringYourTurn');
+                else if (!current) verdict = Engine.ready ? t('analyzing') : t('loadingEngine');
+                else if (mt) { verdict = tf(mt > 0 ? 'mateForWhite' : 'mateForBlack', { n: Math.abs(mt) }); share = mt > 0 ? 0.97 : 0.03; }
+                else {
+                    if (Math.abs(s) < 10) verdict = t('equal');
+                    else verdict = fmtNum(Math.abs(s) / 100, 1) + (s > 0 ? t('favorWhite') : t('favorBlack'));
+                    share = 0.5 + 0.45 * Math.tanh(s / 400);
+                }
+            } else {
+                verdict = !mine ? (gameOver ? '' : t('duringYourTurn')) : current ? bestSan : t('searching');
+            }
+            verdictEl.textContent = verdict;
+            document.getElementById('evalBar').style.display = optEval ? '' : 'none';
+            document.getElementById('evalBarFill').style.width = (share * 100).toFixed(1) + '%';
+            let left = '', right = '';
+            if (current && mine) {
+                if (analysis.legal === 1) left = t('forcedMove') + (optBest ? ' : ' + bestSan : '');
+                else {
+                    left = t('depth') + ' ' + analysis.depth;
+                    if (optBest && optEval && bestSan) left += t('bestMoveDot') + bestSan;
+                }
+                const ms = analysis.running ? performance.now() - analysis.startedAt : analysis.timeMs;
+                if (analysis.nodes > 0 || analysis.running)
+                    right = (analysis.running ? Math.floor(ms / 1000) + ' s' : fmtNum(ms / 1000, 1) + ' s')
+                          + (analysis.nodes > 0 ? ' · ' + fmtNum(analysis.nodes / 1e6, 1) + ' ' + t('positions') : '');
+            }
+            document.getElementById('analysisLeft').textContent = left;
+            document.getElementById('analysisRight').textContent = right;
+        }
+        setInterval(() => { if (analysis.running && !analysisCard.hidden) updateAnalysisCard(); }, 500);
+        // Onglet en arrière-plan : on arrête l'analyse (batterie), on la reprend au retour
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) { if (analysis.running) { analysis.running = false; Engine.cancelAll(); } }
+            else scheduleAnalysis();
+        });
+
+        // ---------- Indice ----------
+        let hintBusy = false;
+        async function showHint() {
+            if (!humanToMove() || hintBusy) return;
+            const token = posToken;
+            hintBusy = true;
+            updateHintButtons();
+            const before = statusBar.textContent;
+            statusBar.textContent = t('searchingHint');
+            let uci = null;
+            // Analyse déjà assez profonde sur cette position : inutile de chercher à nouveau
+            if (analysis.token === token && analysis.text && (analysis.done || analysis.depth >= 10)) uci = analysis.text;
+            else if (Engine.usable()) {
+                const res = await Engine.search({ positions: gameFens.slice(), level: 3, timeMs: HINT_MS, analysis: true }, null, true);
+                if (res && res.ok && res.best) uci = res.best;
+                if (analysis.token === token && !analysis.done) { analysis.running = false; scheduleAnalysis(); }
+            }
+            let move = token === posToken ? moveFromUci(pos, uci) : null;
+            if (!move && token === posToken) {   // moteur indisponible : IA JavaScript
+                await new Promise(r => setTimeout(r, 30));
+                move = jsBestMove(pos, 3);
+            }
+            hintBusy = false;
+            updateHintButtons();
+            if (token !== posToken || !move) { if (token === posToken) statusBar.textContent = before; return; }
+            hintMove = move;
+            selected = null; bestHiddenToken = -1;
+            statusBar.textContent = t('hint') + ' : ' + san(pos, move);
+            render();
+        }
+        function updateHintButtons() {
+            const can = humanToMove() && !hintBusy;
+            document.querySelectorAll('.hint-btn').forEach(b => { b.disabled = !can; });
+        }
+        document.getElementById('hintBtn').onclick = showHint;
+
+        // ---------- Paramètres ----------
+        const settingsModal = document.getElementById('settingsModal');
+        function updateEngineNote() {
+            const el = document.getElementById('engineNote');
+            el.textContent = Engine.failed ? t('engineFallback') : Engine.ready ? t('engineWasm') : t('loadingEngine');
+            ['optEval', 'optBest'].forEach(id => { document.getElementById(id).disabled = Engine.failed; });
+        }
+        function closeSettings() { setI18nLang(document.getElementById('langSelect').value); settingsModal.classList.remove('active'); }
+        document.getElementById('settingsBtn').onclick = () => {
+            document.getElementById('optEval').checked = optEval;
+            document.getElementById('optBest').checked = optBest;
+            document.getElementById('optCoords').checked = optCoords;
+            document.getElementById('optAutoQueen').checked = optAutoQueen;
+            document.getElementById('optSound').checked = optSound;
+            applyStaticI18n();
+            settingsModal.classList.add('active');
+        };
+        document.getElementById('settingsClose').onclick = closeSettings;
+        settingsModal.onclick = (e) => { if (e.target === settingsModal) closeSettings(); };
+        document.getElementById('langSelect').addEventListener('change', (e) => setI18nLang(e.target.value));
+        document.getElementById('optEval').onchange = (e) => { optEval = e.target.checked; lsSet('echecs_show_eval', optEval ? '1' : '0'); scheduleAnalysis(); };
+        document.getElementById('optBest').onchange = (e) => { optBest = e.target.checked; lsSet('echecs_show_best', optBest ? '1' : '0'); scheduleAnalysis(); render(); };
+        document.getElementById('optCoords').onchange = (e) => { optCoords = e.target.checked; lsSet('echecs_coords', optCoords ? '1' : '0'); render(); };
+        document.getElementById('optSound').onchange = (e) => { optSound = e.target.checked; lsSet('echecs_sound', optSound ? '1' : '0'); if (optSound) playMoveSound(false); };
+        document.getElementById('optAutoQueen').onchange = (e) => { optAutoQueen = e.target.checked; lsSet('echecs_autoqueen', optAutoQueen ? '1' : '0'); };
+
+        // ---------- Saisie du pseudo ----------
+        function askPseudo(initial) {
+            return new Promise(resolve => {
+                const modal = document.getElementById('pseudoModal');
+                const input = document.getElementById('pseudoInput');
+                input.value = initial || '';
+                modal.classList.add('active');
+                setTimeout(() => { input.focus(); input.select(); }, 50);
+                const done = (v) => { modal.classList.remove('active'); input.onkeydown = null; resolve(v); };
+                document.getElementById('pseudoOk').onclick = () => done(input.value);
+                document.getElementById('pseudoCancel').onclick = () => done(null);
+                input.onkeydown = (e) => { if (e.key === 'Enter') done(input.value); if (e.key === 'Escape') done(null); };
+            });
+        }
+
+        // Clavier (ordinateur) : Ctrl+Z annule, Échap désélectionne
+        document.addEventListener('keydown', (e) => {
+            if (document.querySelector('.modal-overlay.active')) return;
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+            else if (e.key === 'Escape' && selected) { selected = null; render(); }
+        });
+
+        // ========================================================
+        // ========================  INIT  =========================
+        // ========================================================
+        Engine.start();
+        applyStaticI18n();
+        newGame();
+    
+        // Version installable (PWA) : hors ligne pour le jeu contre l'ordinateur. Les service
+        // workers n'existent qu'en HTTPS (ou sur localhost), jamais en file://.
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+            window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+        }
+    </script>
+</body>
+</html>

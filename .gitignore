@@ -1,0 +1,92 @@
+# .gitignore de GrandRoque : le dépôt garde le CODE (moteur, clients, scripts, documentation).
+# Les gros fichiers produits ou téléchargés restent hors de Git, et sont sauvegardés à part.
+
+# Réseau intégré au moteur : 73 Mo de texte, généré avant chaque compilation par nnue/reseau.sh
+# à partir du réseau du dépôt (reseau/*.bin, décrit par reseau/reseau.txt)
+core/engine/nnue_reseau.inc
+
+# Réseaux entraînés (12 à 25 Mo chacun) : à garder dans une sauvegarde, pas dans Git
+nnue/reseaux/
+*.bin
+!reseau/*.bin
+
+# Version web compilée (build_wasm.sh)
+web/chess_engine.wasm
+web/chess_engine.js
+
+# Binaires compilés
+uci/echecs-uci
+uci/windows/
+dist/
+*.exe
+*.o
+*.a
+
+# Entraînement (Rust) : compilation et points de sauvegarde
+nnue/entrainement/target/
+nnue/bullet/target/
+nnue/entrainement/checkpoints/
+nnue/checkpoints/
+
+# Données d'entraînement, de validation et de test
+nnue/donnees*/
+*.data
+*.binpack
+*.pgn
+*.epd
+!nnue/suites/*.epd
+nnue/validation*.txt
+nnue/pos_*.txt
+
+# Moteurs adversaires, outils téléchargés, tables de finales
+nnue/moteurs/
+nnue/fastchess/
+syzygy/
+nnue/syzygy/
+
+# Résultats de tests, journaux, états de SPSA
+nnue/resultats_tests/
+*.log
+*.out
+nnue/spsa*_etat.json
+nohup.out
+
+# Python, éditeurs, système
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Sources d'autres projets (moteurs clonés à la main, bibliothèque bullet) : chacune a son propre dépôt
+/Halogen/
+nnue/Ethereal/
+nnue/carp/
+nnue/bullet/
+
+# Configuration écrite par fastchess, base de données du serveur en ligne
+nnue/config.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Produits locaux à ne jamais publier : compilation Qt, outils compilés, échantillons de données,
+# livres d'ouvertures tiers, liste locale d'adversaires (adversaires.exemple.txt reste publié)
+linux/build/
+build/
+nnue/valider
+nnue/construire_cascade
+nnue/ech_*.txt
+nnue/echantillon_*.txt
+nnue/paires_*.txt
+nnue/validation/
+nnue/analyse_defaites/
+nnue/adversaires.txt
+*.epd.zip
+uci/github/README.md
+*.pgn.zip
+
+# Adresse du serveur de jeu en ligne propre à une installation (le dépôt n'a qu'un exemple)
+core/net/serveur_local.h
+local.properties

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Theme de demarrage uniquement : des que Compose prend la main, c'est EchecsTheme
+         (MainActivity.kt) qui decide, en suivant le mode sombre du systeme. -->
+    <style name="Theme.Echecs" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

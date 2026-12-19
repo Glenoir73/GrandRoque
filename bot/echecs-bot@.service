@@ -1,0 +1,59 @@
+; echecs-bot@.service — Unite MODELE : une seule unite pour autant de bots qu'on veut.
+;
+; Le nom d'instance apres l'arobase designe un fichier de configuration. Ainsi :
+;   systemctl enable --now echecs-bot@moyen
+; lit /etc/echecs-bot/moyen.conf et lance un bot avec ces reglages. Trois niveaux de jeu ne
+; demandent donc que trois fichiers de trois lignes, et pas trois unites a maintenir.
+[Unit]
+Description=Bot d'echecs en ligne (%i)
+Documentation=file:/usr/local/share/doc/echecs-bot/README.md
+; Le bot s'adresse a api.php servi par Apache sur cette machine : demarrer avant lui ne
+; servirait qu'a enchainer des echecs de connexion au boot.
+After=network-online.target apache2.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/echecs-bot/%i.conf
+ExecStart=/usr/local/bin/echecs-bot --url ${URL} --hote ${HOTE} --pseudo ${PSEUDO} --niveau ${NIVEAU} --reflexion-min ${REFLEXION_MIN} --sondage-lobby ${SONDAGE_LOBBY}
+
+; Le bot libere sa session sur SIGTERM : lui laisser le temps evite de le voir trainer dans
+; le lobby une quinzaine de secondes apres un redemarrage.
+KillSignal=SIGTERM
+TimeoutStopSec=10
+Restart=always
+RestartSec=5
+
+; Compte dedie, sans repertoire personnel : le bot n'ecrit aucun fichier, il n'a besoin de
+; rien d'autre que du reseau.
+;   useradd --system --no-create-home --shell /usr/sbin/nologin echecs-bot
+User=echecs-bot
+Group=echecs-bot
+
+; Durcissement. Le bot ne lit ni n'ecrit aucun fichier apres son demarrage, ce qui permet
+; d'etre franchement restrictif sans rien casser.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+; AF_UNIX est necessaire malgre les apparences : la resolution de noms passe par une socket
+; locale vers systemd-resolved ou nscd. Sans elle, une URL avec nom d'hote echouerait, et
+; seule une adresse IP fonctionnerait.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+; La table de transposition du moteur fait 64 Mio, allouee au demarrage. 256 Mio laissent
+; de la marge pour la pile de recherche sans permettre une derive.
+MemoryMax=256M
+; Le moteur est mono-fil et borne a 5 s de reflexion au niveau le plus fort : le plafonner
+; evite qu'un bot ne pese sur Apache, qui partage la machine.
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

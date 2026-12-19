@@ -1,0 +1,77 @@
+GrandRoque @VERSION@
+====================
+
+GrandRoque is a UCI chess engine written from scratch in C++ by Quidam Tools.
+Source code (GPL-3.0-or-later): https://github.com/Glenoir73/GrandRoque
+(Gabarit des notes de version : uci/publier.sh remplace @VERSION@, @RESEAU@ et @BENCH@.)
+
+Binaries
+--------
+All binaries are static, single files with the neural network embedded.
+
+  GrandRoque-@VERSION@-avx2.exe          Windows x64, CPUs with AVX2 (most CPUs since ~2015)
+  GrandRoque-@VERSION@-sse42.exe         Windows x64, older CPUs (SSE4.2 + POPCNT)
+  GrandRoque-@VERSION@-linux-avx2        Linux x86-64, AVX2
+  GrandRoque-@VERSION@-linux-sse42       Linux x86-64, SSE4.2 + POPCNT
+
+Use the avx2 build whenever the CPU supports it: it is noticeably faster.
+
+UCI options
+-----------
+  Hash               transposition table size in MB (default 64, up to 65536)
+  Threads            search threads (default 1, up to 64)
+  Move Overhead      time kept in reserve per move, in ms (default 30)
+  SyzygyPath         folder(s) with Syzygy endgame tablebases (WDL/DTZ, up to 7 pieces)
+  SyzygyProbeLimit   maximum number of pieces probed (default 7)
+  EvalFile           alternative network file (default: embedded network)
+  UCI_Chess960       Chess960 (Fischer Random) castling, in king-takes-rook notation
+                     (default false). FEN castling rights: KQkq, Shredder-FEN or X-FEN.
+
+The other options (RfpMarge, LmrDiv, Temps…) are search and time-management parameters used
+for tuning; leave them at their defaults.
+
+Large pages (Windows): if the account running the engine has the "Lock pages in memory" right
+(Local Security Policy > User Rights Assignment), the network and hash use large pages, about
+8 % faster. The engine reports "info string large pages: yes" or "no" after the "uci" command.
+On Linux, transparent huge pages are used automatically (madvise).
+
+Not supported: pondering, MultiPV.
+
+Bench signature: "GrandRoque-@VERSION@-avx2.exe bench" (or any other binary) must print
+"Nodes searched : @BENCH@", identical for all four binaries.
+
+Engine
+------
+  Evaluation  NNUE, (768x8 king buckets -> 1536)x2 -> SCReLU -> 8 output buckets
+              (network @RESEAU@), trained with bullet (see "Training data" below).
+  Search      principal variation search with aspiration windows, staged move ordering with
+              history, continuation and capture histories, reverse futility, null move with
+              verification, ProbCut, late move reductions and pruning, singular, double and
+              negative extensions, correction history, Lazy SMP.
+  Endgames    Syzygy tablebases through Fathom (MIT licence).
+
+License
+-------
+GrandRoque is free software, distributed under the GNU General Public License, version 3 or
+later (LICENSE.txt). Source code: https://github.com/Glenoir73/GrandRoque
+The software is provided "as is", without warranty of any kind.
+
+Training data
+-------------
+The network was trained on two kinds of positions:
+  - positions from games generated for this project, scored by Stockfish;
+  - positions derived from the Leela Chess Zero training data, in the form published by the
+    Stockfish project.
+The Leela Chess Zero training data is made available under the Open Database License (ODbL
+1.0, https://opendatacommons.org/licenses/odbl/1-0/); any rights in its individual contents
+are licensed under the Database Contents License. The GrandRoque network is a work produced
+from that database.
+
+Third-party code: the binaries include Fathom (Syzygy tablebase probing), distributed under the
+MIT licence; its copyright and licence notice is in FATHOM-LICENSE.txt.
+
+Acknowledgements
+----------------
+Stockfish (ideas of the search; no code copied), bullet (network training), Leela Chess Zero
+and the Stockfish project (training data), Fathom (tablebase probing), fastchess and OpenBench
+(testing and tuning methods).

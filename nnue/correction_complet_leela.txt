@@ -1,0 +1,86 @@
+# correction_complet_leela.txt (9 déc. 2026) : positions Leela de complet.data -> échelle de Stockfish 5k
+# mesuré par comparer_notes.py --fichier (20 000 positions Leela de complet.data, hors nos données)
+# facteur f = pente contrôle / pente Leela par seau, |note| < 300 ; au-delà de 300 : g = 1 + 0,4 (f − 1) ;
+# pente 1 au-delà de 1000. Seau 0 (≤ 5 pièces) non corrigé : mesures contradictoires (0,86 sous 300,
+# 1,15 en tout), notes Leela sans doute issues des tables de finales. Seau 1 plafonné à 1,30.
+# format : seau note_fichier note_corrigée (binpack corriger-hors-ref)
+# seau 0 : f = 1.000, g = 1.000
+0 -1000 -1000
+0 -500 -500
+0 -250 -250
+0 -100 -100
+0 0 0
+0 100 100
+0 250 250
+0 500 500
+0 1000 1000
+# seau 1 : f = 1.300, g = 1.120
+1 -1000 -1120
+1 -500 -560
+1 -250 -325
+1 -100 -130
+1 0 0
+1 100 130
+1 250 325
+1 500 560
+1 1000 1120
+# seau 2 : f = 1.150, g = 1.060
+2 -1000 -1060
+2 -500 -530
+2 -250 -287
+2 -100 -115
+2 0 0
+2 100 115
+2 250 287
+2 500 530
+2 1000 1060
+# seau 3 : f = 1.012, g = 1.005
+3 -1000 -1005
+3 -500 -502
+3 -250 -253
+3 -100 -101
+3 0 0
+3 100 101
+3 250 253
+3 500 502
+3 1000 1005
+# seau 4 : f = 1.079, g = 1.032
+4 -1000 -1032
+4 -500 -516
+4 -250 -270
+4 -100 -108
+4 0 0
+4 100 108
+4 250 270
+4 500 516
+4 1000 1032
+# seau 5 : f = 1.022, g = 1.009
+5 -1000 -1009
+5 -500 -504
+5 -250 -255
+5 -100 -102
+5 0 0
+5 100 102
+5 250 255
+5 500 504
+5 1000 1009
+# seau 6 : f = 1.078, g = 1.031
+6 -1000 -1031
+6 -500 -516
+6 -250 -270
+6 -100 -108
+6 0 0
+6 100 108
+6 250 270
+6 500 516
+6 1000 1031
+# seau 7 : f = 1.205, g = 1.082
+7 -1000 -1082
+7 -500 -541
+7 -250 -301
+7 -100 -121
+7 0 0
+7 100 121
+7 250 301
+7 500 541
+7 1000 1082

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Variante sombre du theme de demarrage, pour eviter un flash blanc au lancement
+         lorsque le systeme est en mode sombre. -->
+    <style name="Theme.Echecs" parent="android:Theme.Material.NoActionBar" />
+</resources>

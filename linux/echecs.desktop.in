@@ -1,0 +1,38 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+
+# Le nom suit la langue du bureau, comme l'interface elle-meme : les cinq langues que le
+# logiciel connait sont declarees ici.
+Name=Échecs
+Name[en]=Chess
+Name[de]=Schach
+Name[it]=Scacchi
+Name[es]=Ajedrez
+
+Comment=Jeu d'échecs avec moteur intégré et jeu en ligne
+Comment[en]=Chess with a built-in engine and online play
+Comment[de]=Schach mit eingebauter Engine und Online-Spiel
+Comment[it]=Scacchi con motore integrato e gioco online
+Comment[es]=Ajedrez con motor integrado y juego en línea
+
+# Chemin ABSOLU, substitue a l'installation par CMake. « Exec=echecs » dependrait du PATH de
+# la session : une installation dans ~/.local ne fonctionnerait qu'apres une reconnexion, car
+# Ubuntu n'ajoute ~/.local/bin au PATH que s'il existe deja a l'ouverture de session.
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/echecs
+Icon=echecs
+Terminal=false
+Categories=Game;BoardGame;
+
+# Mots-cles de recherche : taper « chess » ou « schach » dans le menu doit trouver
+# l'application, meme sur un bureau en francais.
+Keywords=chess;échecs;schach;scacchi;ajedrez;board;jeu;game;
+Keywords[en]=chess;board game;
+
+# Associe la FENETRE ouverte a CE lanceur. Sans cette ligne, GNOME et KDE affichent une
+# seconde entree generique dans la barre des taches a cote de l'icone du menu, parce qu'ils
+# ne font pas le rapprochement. La valeur doit correspondre au WM_CLASS de la fenetre, que Qt
+# derive du nom du binaire — d'ou « echecs ». Sous Wayland, c'est l'app_id qui sert, et
+# main.cpp le declare par setDesktopFileName().
+StartupWMClass=echecs
+StartupNotify=true

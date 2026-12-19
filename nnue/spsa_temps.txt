@@ -1,0 +1,19 @@
+# Paramètres de gestion du temps réglés par SPSA (nnue/spsa.py), 18 décembre 2026.
+# Départ = valeurs du 1er SPSA (19 décembre 2026, +29,3 Elo), défauts actuels du moteur. Lancement :
+#   PARAMS=spsa_temps.txt ETAT=spsa_temps_etat.json JOURNAL=resultats_tests/spsa_temps.log \
+#     PARTIES=30000 PAUSE_GEN=1 nohup ./spsa.py > spsa_temps.out 2>&1 &
+# Format : nom (option UCI)   départ   min   max   c_fin   r_fin
+TempsCoups              23      10      60       2   0.002
+TempsInc                87      30     100       8   0.002
+TempsDur               329     150     800      30   0.002
+TempsProchaine          71      30     130       6   0.002
+TempsStab0             206     100     350      15   0.002
+TempsStab1             156      70     300      12   0.002
+TempsStab2             112      50     250      10   0.002
+TempsStab3              92      40     200       8   0.002
+TempsStab4              81      30     200       8   0.002
+TempsPartBase          154     110     220      10   0.002
+TempsPartPente         145      60     250      12   0.002
+TempsScoreDiv          262      80     800      25   0.002
+TempsScoreMin           86      50     100       4   0.002
+TempsScoreMax          166     110     280      10   0.002
