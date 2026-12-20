@@ -28,8 +28,7 @@ Some details:
   the next networks.
 - Bench: 1137731 nodes.
 
-In my own tests against CCRL-rated engines under CCRL Blitz conditions (1 thread), it scores
-around 3650. I would be very grateful if the CCRL testers could include it in their lists.
+I would be very grateful if the CCRL testers could include it in their lists.
 
 Feedback and bug reports are welcome (here or in the GitHub issues). Most comments in the
 code are in French; I am happy to answer questions in English.

@@ -8,9 +8,6 @@ generate training data, train networks, test and tune the engine.
 **Download binaries:** [Releases](https://github.com/Glenoir73/GrandRoque/releases) — Windows
 and Linux x86-64 (AVX2 and SSE4.2), single static files with the network embedded.
 
-Estimated strength (own tests against CCRL-rated engines, CCRL Blitz conditions, 1 thread):
-about 3650.
-
 ## Engine
 
 - **Evaluation:** NNUE, (768×8 king buckets → 1536)×2 → SCReLU → 8 output buckets, int16
