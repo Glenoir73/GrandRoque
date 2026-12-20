@@ -58,10 +58,11 @@ The software is provided "as is", without warranty of any kind.
 
 Training data
 -------------
-The network was trained on two kinds of positions:
-  - positions from games generated for this project, scored by Stockfish;
-  - positions derived from the Leela Chess Zero training data, in the form published by the
-    Stockfish project.
+The network was trained on about 12 billion positions: about 93 % derived from the Leela
+Chess Zero training data, in the form published by the Stockfish project, and about 7 % from
+Stockfish self-play games generated for this project. Positions for the next networks are now
+generated from games of GrandRoque against itself and against several open source engines,
+all scored by GrandRoque itself.
 The Leela Chess Zero training data is made available under the Open Database License (ODbL
 1.0, https://opendatacommons.org/licenses/odbl/1-0/); any rights in its individual contents
 are licensed under the Database Contents License. The GrandRoque network is a work produced

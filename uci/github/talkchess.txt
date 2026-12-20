@@ -21,11 +21,11 @@ Some details:
   capture histories, RFP, null move with verification, ProbCut, LMR/LMP, singular, double and
   negative extensions, correction history, Lazy SMP.
 - Syzygy tablebases (through Fathom), Chess960, large pages.
-- Training data: positions from games generated for this project and scored by Stockfish, and
-  positions derived from the Leela Chess Zero training data (ODbL), as published by the
-  Stockfish project. The current effort is to generate positions scored directly by
-  GrandRoque itself, from games against itself and a range of other engines, to be used in
-  the next networks.
+- Training data: about 12 billion positions, about 93 % derived from the Leela Chess Zero
+  training data (ODbL), as published by the Stockfish project, and about 7 % from Stockfish
+  self-play games generated for this project. Positions for the next networks are now
+  generated from games of GrandRoque against itself and against several open source engines,
+  all scored by GrandRoque itself.
 - Bench: 1137731 nodes.
 
 I would be very grateful if the CCRL testers could include it in their lists.

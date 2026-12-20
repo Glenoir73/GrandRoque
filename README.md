@@ -67,13 +67,16 @@ Fathom (`core/engine/fathom/`) is distributed under the MIT licence (see its `LI
 
 ## Training data
 
-The network was trained on positions from games generated for this project, scored by
-Stockfish, and on positions derived from the Leela Chess Zero training data, in the form
-published by the Stockfish project. The Leela Chess Zero training data is made available under
-the [Open Database License (ODbL 1.0)](https://opendatacommons.org/licenses/odbl/1-0/); any
+The current network was trained on about 12 billion positions: about 93 % derived from the
+Leela Chess Zero training data, in the form published by the Stockfish project, and about 7 %
+from Stockfish self-play games generated for this project. The Leela Chess Zero training data
+is made available under the
+[Open Database License (ODbL 1.0)](https://opendatacommons.org/licenses/odbl/1-0/); any
 rights in its individual contents are licensed under the Database Contents License. The
-GrandRoque network is a work produced from that database. Current work generates positions
-scored by GrandRoque itself, for the next networks.
+GrandRoque network is a work produced from that database.
+
+Positions for the next networks are now generated from games of GrandRoque against itself and
+against several open source engines, all positions being scored by GrandRoque itself.
 
 ## Acknowledgements
 
