@@ -2028,3 +2028,69 @@ Tendance : utiliser presque tout l'incrément, réfléchir plus quand le meilleu
 
 Règle des 50 coups (évaluation × (200 − n) / 200), 19 décembre : +3,6 ± 5,3 sur 6000 parties,
 puis −0,5 sur 4538 de plus ; cumul +1,6 ± 4,3 Elo (cumuler_sprt.py), non concluant. Non retenue.
+
+## Essais du 20 décembre 2026 : idées de Stockfish et de Halogen
+
+Options désactivées par défaut (0), à tester par SPRT :
+
+- `Cuckoo=1` : répétition évitable au coup suivant (table « cuckoo » des 3668 coups réversibles).
+  Si le camp au trait peut revenir par un coup à une position déjà vue, la note vaut au moins
+  nulle (alpha relevé à 0). Vérifiée contre une recherche exhaustive des coups légaux : aucun
+  désaccord sur 400 000 nœuds.
+- `TTGenMarge=400` (et `TTGenProf=5`) : coupure par la table généralisée, une borne basse
+  jusqu'à 5 niveaux moins profonde mais au moins 400 au-dessus de beta suffit.
+- `TTPrudence=1` : pas de coupure par la table si la position s'est déjà vue ou si le compteur
+  des 50 coups atteint 96.
+- `CoupureDouce=1` : note d'une coupure bêta ramenée à (note × prof + beta) / (prof + 1).
+
+    PAUSE_GEN=1 ./tester.sh cuckoo "Cuckoo=1" "Cuckoo=0"
+    PAUSE_GEN=1 ./tester.sh tt_lot "TTGenMarge=400 TTPrudence=1 CoupureDouce=1" "TTGenMarge=0 TTPrudence=0 CoupureDouce=0"
+
+Résultats (8+0.08) : `Cuckoo=1` −0,7 ± 5,9 Elo en 4742 parties (arrêté, neutre) ; lot TT
+(`TTGenMarge=400 TTPrudence=1 CoupureDouce=1`) +1,4 ± 5,3 en 6000 parties, non concluant. Aucun
+n'est activé ; les options restent pour le SPSA final (TTGenMarge, TTGenProf).
+
+## Essai « menaces » (préparé le 20 décembre 2026)
+
+Idée : la première couche est une somme de contributions pièce par pièce, qui ne peut pas
+exprimer directement « telle pièce attaque ou défend telle autre ». On ajoute, pour chaque pièce
+autre qu'un roi, une entrée « pièce × case × état » (`entrainement/src/menaces.rs`, calcul C++
+identique dans `menaces.h`). L'état combine le plus petit attaquant adverse (aucun, pion,
+cavalier/fou, tour, dame/roi), le meilleur défenseur (aucun, pion, autre) et le rapport
+attaquants/défenseurs (moins, autant, plus) : 45 états, une seule entrée active par pièce. Une
+pièce clouée à son roi n'attaque et ne défend que le long de la ligne du clouage, et active en
+plus une entrée d'un bloc « clouée » (768 entrées, additif, plutôt que de doubler les états).
+Un poids commun « pièce sur case » (factorisation) est partagé par les 8 seaux de roi, les 45
+états et le bloc « clouée ». Entrées : 768 × (8 + 46) = 41 472 ; poids ≈ 32 M en 768 neurones,
+≈ 64 M en 1536. Architectures `768x8k8m`, `1536x8k8m` ; le moteur ne les lit pas encore :
+`valider_menaces` les évalue (même arithmétique entière que le moteur ; sur un réseau sans
+menaces, il redonne exactement `valider`).
+
+Contrôles : `./verifier_menaces.sh ../donnees/complet.data` (entrées Rust et C++ identiques sur
+2000 positions, puis mini-entraînement et comparaison bullet / C++).
+
+Essais : mêmes réglages que lin1536c (complet.data, 400 superbatches donc taux 0,001 jusqu'à la
+passe 180, échelle 154, WDL 0,2), arrêtés vers la passe 40, comparés aux sauvegardes 20, 30, 40
+de lin1536c sur `validation_leela_fin.txt`. D'abord le 768 (candidat réaliste en vitesse : il
+doit au moins égaler le 1536 sans menaces), puis le 1536 (plafond) :
+
+    cd entrainement
+    nohup cargo run -r --features rocm -- ../donnees/complet.data 400 154 0.2 menaces768 10 768x8k8m > ../menaces768.out 2>&1 &
+    nohup cargo run -r --features rocm -- ../donnees/complet.data 400 154 0.2 menaces1536 10 1536x8k8m > ../menaces1536.out 2>&1 &
+    cd .. && ./valider_menaces validation_leela_fin.txt 154 0.2 \
+        entrainement/checkpoints/lin1536c-{20,30,40}/quantised.bin entrainement/checkpoints/menaces768-{20,30,40}/quantised.bin
+
+Conversion (lin1536c-400 contre grand-1024k8-400 : −4,8 % d'erreur Leela pour +36,4 Elo à nœuds
+égaux) : ≈ 7,5 Elo à recherche égale par % d'erreur en moins (5 à 10).
+
+Repère : le 2048 faisait −1 % à −2 % d'erreur par rapport au 1536 à passes égales, pour 11 % de
+vitesse en moins. Les menaces coûteront sans doute 15 à 30 % de vitesse : il faudra nettement
+plus pour justifier le code moteur.
+
+Mesure du coût dans le moteur (20 décembre, bench 13, simulation avec les vrais numéros
+d'entrée et une matrice de poids de taille réelle, mises à jour non fusionnées) : 3,3 entrées de
+base changent par nœud contre 6,0 entrées de menaces de plus ; calcul des états ≈ 775 cycles par
+nœud. Vitesse : calcul des états seul −20 %, avec mises à jour des deux accumulateurs (1536)
+−58 % en int16, −54 % en int8. Bien plus que l'estimation initiale (15 à 30 %) : une version
+utilisable devra réduire la largeur touchée par les menaces (par ex. 256 neurones sur 1536,
+coût ÷ 6) et calculer les états de façon incrémentale.

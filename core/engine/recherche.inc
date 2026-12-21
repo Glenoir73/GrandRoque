@@ -401,6 +401,11 @@ static int negamax(EtatFil& e, Board& b, int depth, int alpha, int beta, int ply
     if (ply >= MAX_TAMPON - 1) return evalCamp(b);
     if (ply > 0) {
         if (isRepetitionDraw(e, b) || b.halfmoveClock >= 100) return 0;
+        // Option Cuckoo : si le camp au trait peut forcer une répétition, la note vaut au moins nulle.
+        if (g_m.cuckoo && alpha < 0 && repetitionEvitable(e, b, ply)) {
+            alpha = 0;
+            if (alpha >= beta) return alpha;
+        }
         // Distance au mat : inutile de chercher plus loin qu'un mat déjà trouvé plus court.
         alpha = std::max(alpha, -MATE_SCORE + ply);
         beta = std::min(beta, MATE_SCORE - ply - 1);
@@ -415,9 +420,19 @@ static int negamax(EtatFil& e, Board& b, int depth, int alpha, int beta, int ply
     const bool aTT = slot.trouvee && ttMove.from >= 0;
     const int ttNote = slot.trouvee ? scoreDepuisTT(slot.score, ply) : 0;
     const bool ttPrise = aTT && b.pieceOn[ttMove.to] != NO_PIECE && b.colorOn[ttMove.to] != b.sideToMove;
+    // Option TTPrudence (Stockfish, Halogen) : pas de coupure par la table près de la règle des
+    // 50 coups ni dans une position déjà vue, où la note enregistrée ignore la nulle possible.
+    const auto prudence = [&]() { return g_m.ttPrudence && (b.halfmoveClock >= 96 || dejaVue(e, b)); };
     if (!pv && slot.trouvee && slot.depth >= depth
-        && ((slot.flag == TT_EXACT) || (slot.flag == TT_BETA && ttNote >= beta) || (slot.flag == TT_ALPHA && ttNote <= alpha)))
+        && ((slot.flag == TT_EXACT) || (slot.flag == TT_BETA && ttNote >= beta) || (slot.flag == TT_ALPHA && ttNote <= alpha))
+        && !prudence())
         return ttNote;
+    // Option TTGenMarge (Halogen, d'après Stockfish) : borne basse un peu moins profonde, mais très
+    // au-dessus de beta : on coupe quand même.
+    if (g_m.ttGenMarge && !pv && ply > 0 && slot.trouvee && slot.flag == TT_BETA
+        && slot.depth >= depth - g_m.ttGenProf && ttNote >= beta + g_m.ttGenMarge
+        && ttNote < MATE_SCORE - MAX_PLY && !prudence())
+        return beta + g_m.ttGenMarge;
 
     // Tables de finales
     if (!exclusion && ply > 0 && b.halfmoveClock == 0 && syzygy::piecesMax() > 0
@@ -734,6 +749,11 @@ static int negamax(EtatFil& e, Board& b, int depth, int alpha, int beta, int ply
         majCapHist(e.statPrinc[eux][0][0][lastMove.from][lastMove.to], histBonus(depth) / 2);
     }
 
+    // Option CoupureDouce (Stockfish) : une coupure bêta est ramenée vers beta, d'autant moins que
+    // la recherche est profonde.
+    if (g_m.coupureDouce && meilleur > beta && std::abs(meilleur) < MATE_SCORE - MAX_PLY
+        && std::abs(alpha) < MATE_SCORE - MAX_PLY)
+        meilleur = (meilleur * depth + beta) / (depth + 1);
     if (exclusion) return meilleur;
     const TTFlag f = meilleur >= beta ? TT_BETA : (meilleur > alphaInit ? TT_EXACT : TT_ALPHA);
     // Correction : apprendre l'écart entre la note trouvée et l'évaluation statique corrigée

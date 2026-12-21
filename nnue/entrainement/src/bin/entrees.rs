@@ -2,7 +2,7 @@
 //! entrees - Entrées actives de la première couche, calculées par bullet, pour comparaison avec
 //! le moteur (nnue/verifier_entrees.sh).
 //!
-//!     entrees <768 | k4 | k8>  < positions.txt
+//!     entrees <768 | k4 | k8 | k8m>  < positions.txt   (k8m : seaux de roi et menaces)
 //!
 //! Pour chaque FEN lue (une par ligne), écrit les numéros d'entrée du camp au trait puis ceux de
 //! l'autre camp, triés : « a b c … ; x y z … ».
@@ -31,7 +31,9 @@ fn main() {
             stm.push(a);
             ntm.push(b);
         };
-        if mode != "768" { seaux.map_features(&pos, &mut f) } else { Chess768.map_features(&pos, &mut f) }
+        if mode == "k8m" {
+            entrainement::menaces::ChessMenaces::new(disposition_roi(8).0, 8).map_features(&pos, &mut f)
+        } else if mode != "768" { seaux.map_features(&pos, &mut f) } else { Chess768.map_features(&pos, &mut f) }
         stm.sort_unstable();
         ntm.sort_unstable();
         let txt = |v: &[usize]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" ");

@@ -89,6 +89,12 @@ struct MargesRecherche {
     int histBonus = 250, histBonusMax = 2057, histMalus = 319, histMalusMax = 540;    // [160, 1600, 250, 1300]
     int echecTri = 8553;     // bonus de tri d'un coup calme qui donne échec (0 = non)
     int qsFut = 154, qsSee = 58;                                     // [150, 50]
+    // Essais du 20 décembre 2026 (idées de Stockfish, Halogen ; 0 = désactivé) :
+    int cuckoo = 0;          // répétition évitable au coup suivant (algorithme « cuckoo ») : note ≥ nulle
+    int ttGenMarge = 0;      // coupure TT généralisée : borne basse ≥ beta + marge, profondeur ≥ prof − ttGenProf
+    int ttGenProf = 5;
+    int ttPrudence = 0;      // pas de coupure TT si la position s'est déjà vue ou si la règle des 50 coups approche
+    int coupureDouce = 0;    // note d'une coupure bêta ramenée vers beta : (note × prof + beta) / (prof + 1)
 };
 MargesRecherche margesRecherche();
 

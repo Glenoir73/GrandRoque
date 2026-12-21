@@ -70,3 +70,5 @@ pub const DISPOSITION_ROI8: [usize; 32] = [
 pub fn disposition_roi(seaux: usize) -> ([usize; 32], usize) {
     if seaux == 8 { (DISPOSITION_ROI8, 8) } else { (DISPOSITION_ROI4, 4) }
 }
+
+pub mod menaces;

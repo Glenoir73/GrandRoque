@@ -89,6 +89,11 @@ const ParamReglable* parametresReglables(int& nombre) {
         {"EchecTri", &MargesRecherche::echecTri, 0, 30000},
         {"QsFut", &MargesRecherche::qsFut, 0, 600},
         {"QsSee", &MargesRecherche::qsSee, -200, 400},
+        {"Cuckoo", &MargesRecherche::cuckoo, 0, 1},
+        {"TTGenMarge", &MargesRecherche::ttGenMarge, 0, 2000},
+        {"TTGenProf", &MargesRecherche::ttGenProf, 1, 10},
+        {"TTPrudence", &MargesRecherche::ttPrudence, 0, 1},
+        {"CoupureDouce", &MargesRecherche::coupureDouce, 0, 1},
     };
     nombre = (int)(sizeof(t) / sizeof(t[0]));
     return t;
@@ -561,6 +566,100 @@ static void trierRacine(EtatFil& e, const Board& b, std::vector<Move>& moves, co
     for (size_t i = 0; i < moves.size(); i++) moves[i] = notes[i].second;
 }
 
+// --------------------------------------------------------------------------------------------
+// Répétition évitable au coup suivant (algorithme « cuckoo », Marcel van Kervinck 2013, repris
+// par Stockfish). Une table de hachage à coucou contient, pour chaque coup réversible possible
+// (cavalier, fou, tour, dame, roi, des deux camps, entre deux cases), la différence de clé
+// Zobrist qu'il produit. Si la différence entre la position courante et une position antérieure
+// (même camp au trait adverse, au plus halfmoveClock demi-coups) est un tel coup et que le
+// chemin est libre, le camp au trait PEUT y revenir : la position vaut au moins nulle.
+// --------------------------------------------------------------------------------------------
+namespace {
+constexpr int TAILLE_COUCOU = 8192;
+uint64_t g_cleCoucou[TAILLE_COUCOU];
+uint8_t g_coupCoucou[TAILLE_COUCOU][2];   // cases de départ et d'arrivée
+Bitboard g_entre[SQ_NB][SQ_NB];           // cases strictement entre deux cases alignées
+inline int h1Coucou(uint64_t h) { return (int)(h & 0x1FFF); }
+inline int h2Coucou(uint64_t h) { return (int)((h >> 16) & 0x1FFF); }
+
+void initCoucou() {
+    for (int a = 0; a < SQ_NB; a++)
+        for (int c = 0; c < SQ_NB; c++) {
+            g_entre[a][c] = 0;
+            if (a == c) continue;
+            if (rookAttacks(a, 0) & sqBB(c)) g_entre[a][c] = rookAttacks(a, sqBB(c)) & rookAttacks(c, sqBB(a));
+            else if (bishopAttacks(a, 0) & sqBB(c)) g_entre[a][c] = bishopAttacks(a, sqBB(c)) & bishopAttacks(c, sqBB(a));
+        }
+    std::memset(g_cleCoucou, 0, sizeof(g_cleCoucou));
+    std::memset(g_coupCoucou, 0, sizeof(g_coupCoucou));
+    int nombre = 0;
+    for (int col = 0; col < COLOR_NB; col++)
+        for (int pt = KNIGHT; pt <= KING; pt++)
+            for (int s1 = 0; s1 < SQ_NB; s1++)
+                for (int s2 = s1 + 1; s2 < SQ_NB; s2++) {
+                    Bitboard att = pt == KNIGHT ? KNIGHT_ATTACKS[s1] : pt == BISHOP ? bishopAttacks(s1, 0)
+                                 : pt == ROOK ? rookAttacks(s1, 0) : pt == QUEEN ? queenAttacks(s1, 0) : KING_ATTACKS[s1];
+                    if (!(att & sqBB(s2))) continue;
+                    uint64_t cle = ZOBRIST_PIECE[col][pt][s1] ^ ZOBRIST_PIECE[col][pt][s2] ^ ZOBRIST_SIDE;
+                    uint8_t coup[2] = {(uint8_t)s1, (uint8_t)s2};
+                    int i = h1Coucou(cle);
+                    for (;;) {
+                        std::swap(g_cleCoucou[i], cle);
+                        std::swap(g_coupCoucou[i][0], coup[0]);
+                        std::swap(g_coupCoucou[i][1], coup[1]);
+                        if (cle == 0) break;   // case vide atteinte
+                        i = i == h1Coucou(cle) ? h2Coucou(cle) : h1Coucou(cle);
+                    }
+                    nombre++;
+                }
+    (void)nombre;   // 3668 coups
+}
+// Une seule fois (initialisation statique, sûre entre fils), après les tables d'attaques.
+void assurerCoucou() { static const bool fait = (initCoucou(), true); (void)fait; }
+} // namespace
+
+// Vrai si le camp au trait peut, par un coup réversible, revenir à une position du chemin
+// (ou de la partie, si elle s'y est déjà répétée). La position courante est e.chemin.back().
+static bool repetitionEvitable(const EtatFil& e, const Board& b, int ply) {
+    const int n = (int)e.chemin.size();
+    int fin = std::min(b.halfmoveClock, n - 1);
+    // Pas au-delà d'un coup nul de la branche : la suite des clés n'y est plus une suite de coups.
+    for (int t = 1; t <= fin && t <= ply; t++)
+        if (e.pileCoups[ply - t].from < 0) { fin = t - 1; break; }
+    if (fin < 3) return false;
+    const uint64_t* k = e.chemin.data() + (n - 1);   // k[-t] = clé t demi-coups plus tôt
+    const uint64_t cle0 = k[0];
+    uint64_t autre = cle0 ^ k[-1] ^ ZOBRIST_SIDE;
+    for (int i = 3; i <= fin; i += 2) {
+        autre ^= k[-(i - 1)] ^ k[-i] ^ ZOBRIST_SIDE;
+        if (autre != 0) continue;
+        const uint64_t cleCoup = cle0 ^ k[-i];
+        int j = h1Coucou(cleCoup);
+        if (g_cleCoucou[j] != cleCoup) { j = h2Coucou(cleCoup); if (g_cleCoucou[j] != cleCoup) continue; }
+        const int s1 = g_coupCoucou[j][0], s2 = g_coupCoucou[j][1];
+        if (g_entre[s1][s2] & b.allOccupied) continue;
+        const int depart = b.pieceOn[s1] != NO_PIECE ? s1 : s2;
+        if (b.pieceOn[depart] == NO_PIECE || b.colorOn[depart] != b.sideToMove) continue;
+        const int indice = n - 1 - i;
+        if (indice >= (int)e.indiceRacine) return true;      // dans la branche explorée
+        // Avant la racine : la position doit s'y être déjà répétée (comme isRepetitionDraw).
+        const int limite = std::max(0, n - 1 - b.halfmoveClock);
+        for (int t = indice - 1; t >= limite; t--)
+            if (e.chemin[t] == k[-i]) return true;
+    }
+    return false;
+}
+
+// La position courante a-t-elle déjà été rencontrée (partie ou branche, depuis le dernier coup
+// irréversible) ? Sert à TTPrudence : une note de table peut alors ignorer la répétition.
+static bool dejaVue(const EtatFil& e, const Board& b) {
+    const int n = (int)e.chemin.size();
+    const int limite = std::max(0, n - 1 - b.halfmoveClock);
+    for (int t = n - 3; t >= limite; t -= 2)
+        if (e.chemin[t] == b.hashKey) return true;
+    return false;
+}
+
 #include "recherche.inc"
 
 namespace {
@@ -656,6 +755,7 @@ SearchResult searchBestMove(Board& b, int maxDepth, int timeLimitMs,
     if (!g_tt) initTranspositionTable(64);
     g_ageTT++;   // les entrées des recherches précédentes vieillissent
     if (!g_lmrPret) initLmr();
+    assurerCoucou();
     EtatFil& e = etatPrincipal();
     e.preparer(b, gameHistory);
     SuiviNnue suiviNnue(b, e);
@@ -887,6 +987,7 @@ std::vector<ScoredMove> searchAllRootMoves(Board& b, int maxDepth, int timeLimit
     if (!g_tt) initTranspositionTable(64);
     g_ageTT++;   // les entrées des recherches précédentes vieillissent
     if (!g_lmrPret) initLmr();
+    assurerCoucou();
     EtatFil& e = etatPrincipal();
     e.preparer(b, gameHistory);
     SuiviNnue suiviNnue(b, e);

@@ -16,6 +16,7 @@ web/chess_engine.js
 
 # Binaires compilés
 uci/echecs-uci
+uci/echecs-uci-arm64
 uci/windows/
 dist/
 *.exe
@@ -76,6 +77,7 @@ nnue/config.json
 linux/build/
 build/
 nnue/valider
+nnue/valider_menaces
 nnue/construire_cascade
 nnue/ech_*.txt
 nnue/echantillon_*.txt

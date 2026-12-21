@@ -12,6 +12,9 @@
 //!             couche choisis par la case du roi de chaque camp, avec symétrie horizontale),
 //!             entraînés avec factorisation (voir plus bas)
 //!     Nx8k8   (768x8 -> N)x2 -> 8 seaux : 8 seaux de roi, plus fins (voir lib.rs)
+//!     Nx8k8m  (768x8 + 768x46 -> N)x2 -> 8 seaux : seaux de roi plus entrées « menaces » par
+//!             pièce (src/menaces.rs ; essai du 20 décembre 2026, lu seulement par
+//!             nnue/valider_menaces, pas encore par le moteur)
 //! Ex. : 1024x8k8 (grand-1024k8, 13 Mo), 1536x8k8 (réseau intégré lin1536c, 19 Mo).
 //! (Les architectures à couches cachées et emboîtées, h, hr, e, e2, el et c, ont été retirées le
 //! 14 décembre 2026 avec leur lecture par le moteur : voir nnue/README.md.)
@@ -187,15 +190,16 @@ fn main() {
     // « N », « Nx8 », « Nx8k4 » ou « Nx8k8 »
     let (largeur, suite) = architecture.split_once('x').unwrap_or((architecture.as_str(), ""));
     let hl: usize = largeur.parse().unwrap_or(0);
-    let (avec_seaux, seaux_roi) = match suite {
-        "" => (false, 1usize),
-        "8" => (true, 1),
-        "8k4" => (true, 4),
-        "8k8" => (true, 8),
-        _ => (false, 0),
+    let (avec_seaux, seaux_roi, menaces) = match suite {
+        "" => (false, 1usize, false),
+        "8" => (true, 1, false),
+        "8k4" => (true, 4, false),
+        "8k8" => (true, 8, false),
+        "8k8m" => (true, 8, true),
+        _ => (false, 0, false),
     };
     if ![256usize, 512, 768, 1024, 1536, 2048].contains(&hl) || seaux_roi == 0 {
-        eprintln!("architecture inconnue : {architecture} (N, Nx8, Nx8k4 ou Nx8k8, avec N = 256, 512, 768, 1024, 1536 ou 2048)");
+        eprintln!("architecture inconnue : {architecture} (N, Nx8, Nx8k4, Nx8k8 ou Nx8k8m, avec N = 256, 512, 768, 1024, 1536 ou 2048)");
         std::process::exit(2);
     }
     println!("Données : {donnees} ; {superbatches} superbatches ; échelle {echelle} ; poids du résultat {poids_resultat} ; nom {net_id} ; sauvegarde toutes les {sauvegarde} superbatches ; architecture {architecture}");
@@ -235,7 +239,51 @@ fn main() {
     };
     let settings = LocalSettings { threads: 4, test_set: None, output_directory: "checkpoints", batch_queue_size: 64 };
 
-    if seaux_roi > 1 {
+    if menaces {
+        // Seaux de roi et menaces : un même jeu de poids commun « l0f » (768 entrées « pièce sur
+        // case ») est ajouté aux 8 seaux de roi, aux 45 états de menace et au bloc « clouée ». Il apprend ce que vaut
+        // une pièce sur une case quels que soient le seau et l'état ; chaque bloc n'apprend que sa
+        // correction (les états rares restent ainsi raisonnables). Replié à l'enregistrement.
+        let (disposition, nb_roi) = disposition_roi(8);
+        let blocs = nb_roi + entrainement::menaces::BLOCS_MENACES;
+        entrainer!(
+            ValueTrainerBuilder::default()
+                .dual_perspective()
+                .optimiser(AdamW)
+                .inputs(entrainement::menaces::ChessMenaces::new(disposition, nb_roi))
+                .output_buckets(MaterialCount::<SEAUX>)
+                .save_format(&[
+                    SavedFormat::id("l0w")
+                        .transform(move |store, poids| {
+                            let commun = store.get("l0f").values.f32().repeat(blocs);
+                            poids.into_iter().zip(commun).map(|(a, b)| a + b).collect()
+                        })
+                        .round()
+                        .quantise::<i16>(QA),
+                    SavedFormat::id("l0b").round().quantise::<i16>(QA),
+                    SavedFormat::id("l1w").round().quantise::<i16>(QB).transpose(),
+                    SavedFormat::id("l1b").round().quantise::<i16>(QA * QB),
+                ])
+                .loss_fn(|output, target| output.sigmoid().squared_error(target))
+                .build(|builder, stm_inputs, ntm_inputs, output_buckets| {
+                    let l0f = builder.new_weights("l0f", Shape::new(hl, 768), InitSettings::Zeroed);
+                    let commun = l0f.repeat(blocs);
+                    let mut l0 = builder.new_affine("l0", 768 * blocs, hl);
+                    l0.weights = l0.weights + commun;
+                    let l1 = builder.new_affine("l1", 2 * hl, SEAUX);
+                    let stm_hidden = l0.forward(stm_inputs).screlu();
+                    let ntm_hidden = l0.forward(ntm_inputs).screlu();
+                    l1.forward(stm_hidden.concat(ntm_hidden)).select(output_buckets)
+                }),
+            schedule, settings, donnees, echelle,
+            |t: &mut _| {
+                let ecretage = AdamWParams { max_weight: 0.99, min_weight: -0.99, ..Default::default() };
+                let t: &mut bullet::value::ValueTrainer<_, _, _> = t;
+                t.optimiser.set_params_for_weight("l0w", ecretage);
+                t.optimiser.set_params_for_weight("l0f", ecretage);
+            }
+        );
+    } else if seaux_roi > 1 {
         let (disposition, nb_roi) = disposition_roi(seaux_roi);
         // Seaux de roi avec factorisation : un jeu de poids commun « l0f » (768 entrées) apprend
         // ce qui vaut quel que soit le seau, à partir de toutes les positions ; chaque seau
